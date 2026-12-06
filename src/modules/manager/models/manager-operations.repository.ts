@@ -74,7 +74,7 @@ export interface QueueLineCard {
   service_name: string;
   expected_minutes: number;
   sequence_no: number;
-  status: 'ready' | 'in_progress' | 'blocked';
+  status: 'ready' | 'called' | 'in_progress' | 'blocked';
   assignment_mode: string;
   ready_at?: string;
   started_at?: string;
@@ -93,6 +93,7 @@ export interface StylistColumn {
 export interface QueueBoardData {
   pool_lines: QueueLineCard[];
   stylists: StylistColumn[];
+  recovery_visits: Array<{ id: string; ticket_code: string; customer_name: string; queue_seq: number; original_queue_seq: number }>;
 }
 
 export interface ManagerVisitRecord {
@@ -264,7 +265,7 @@ export class ManagerOperationsRepository {
       const { data: visits, error } = await client
         .from('visit')
         .select(`
-          id, ticket_code, status, queued_at,
+          id, ticket_code, status, queued_at, queue_seq,
           customer ( first_name ),
           visit_service (
             id, sequence_no, status, assignment_mode, ready_at, started_at, ended_at,
@@ -274,7 +275,8 @@ export class ManagerOperationsRepository {
         `)
         .eq('business_day_id', day.id)
         .in('status', ['queued', 'in_service'])
-        .order('queued_at', { ascending: true });
+        .not('queue_seq', 'is', null)
+        .order('queue_seq', { ascending: true });
 
       if (error) return fail({ code: 'INTERNAL_ERROR', message: error.message });
 
@@ -289,7 +291,7 @@ export class ManagerOperationsRepository {
 
         // Find active or next service
         const currentService =
-          services.find((s: { status: string }) => s.status === 'in_progress' || s.status === 'ready' || s.status === 'waiting_for_resource') ||
+          services.find((s: { status: string }) => s.status === 'in_progress' || s.status === 'called' || s.status === 'ready' || s.status === 'waiting_for_resource') ||
           services[0];
 
         const prevDoneService = services.find(
@@ -612,7 +614,7 @@ export class ManagerOperationsRepository {
   async getQueueBoard(): Promise<Result<QueueBoardData>> {
     try {
       const client = getServiceRoleClient();
-      const today = new Date().toISOString().split('T')[0];
+      const today = getKampalaDateString();
 
       // 1. Fetch active stylists
       const { data: stylistsRaw, error: sErr } = await client
@@ -638,12 +640,22 @@ export class ManagerOperationsRepository {
           id, visit_id, sequence_no, status, assignment_mode, ready_at, started_at, ended_at, staff_user_id,
           service_variant ( id, name, expected_minutes ),
           staff:app_user!visit_service_staff_user_id_fkey ( id, display_name ),
-          visit:visit!visit_service_visit_id_fkey ( ticket_code, status, customer ( first_name ) )
+          visit:visit!inner ( ticket_code, status, queue_seq, customer ( first_name ) )
         `)
-        .in('status', ['ready', 'in_progress', 'blocked'])
+        .in('visit.status', ['queued', 'in_service'])
+        .not('visit.queue_seq', 'is', null)
+        .in('status', ['ready', 'called', 'in_progress', 'blocked'])
+        .order('queue_seq', { referencedTable: 'visit', ascending: true })
         .order('sequence_no', { ascending: true });
 
       if (lErr) return fail({ code: 'INTERNAL_ERROR', message: lErr.message });
+
+      const { data: recoveryRaw, error: recoveryError } = await client.from('visit')
+        .select('id, ticket_code, queue_seq, original_queue_seq, skip_count, customer(first_name), business_day:business_day!inner(business_date)')
+        .eq('location_id', this.locId).eq('business_day.business_date', today)
+        .gt('skip_count', 0).in('status', ['queued', 'in_service'])
+        .not('original_queue_seq', 'is', null).order('queue_seq', { ascending: true }).limit(20);
+      if (recoveryError) return fail({ code: 'INTERNAL_ERROR', message: recoveryError.message });
 
       const pool_lines: QueueLineCard[] = [];
       const stylistColumns: Map<string, StylistColumn> = new Map();
@@ -672,7 +684,7 @@ export class ManagerOperationsRepository {
           service_name: variant?.name || 'Service',
           expected_minutes: variant?.expected_minutes || 30,
           sequence_no: row.sequence_no,
-          status: row.status as 'ready' | 'in_progress' | 'blocked',
+          status: row.status as 'ready' | 'called' | 'in_progress' | 'blocked',
           assignment_mode: row.assignment_mode,
           ready_at: row.ready_at || undefined,
           started_at: row.started_at || undefined,
@@ -695,10 +707,45 @@ export class ManagerOperationsRepository {
       return ok({
         pool_lines,
         stylists: Array.from(stylistColumns.values()),
+        recovery_visits: (recoveryRaw || []).map((v: any) => ({
+          id: v.id,
+          ticket_code: v.ticket_code || 'TICKET',
+          customer_name: v.customer?.first_name || 'Walk-in',
+          queue_seq: Number(v.queue_seq),
+          original_queue_seq: Number(v.original_queue_seq),
+        })),
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error loading queue board';
       return fail({ code: 'INTERNAL_ERROR', message });
+    }
+  }
+
+  async restoreQueuePosition(visitId: string, managerUserId: string, reason: string): Promise<Result<{ success: boolean }>> {
+    try {
+      const { data, error } = await getServiceRoleClient().rpc('restore_queue_position', {
+        p_visit_id: visitId,
+        p_actor_id: managerUserId,
+        p_reason: reason,
+      });
+      if (error) return fail({ code: 'INTERNAL_ERROR', message: error.message });
+      if (!data?.success) return fail({ code: data?.code || 'CONFLICT', message: data?.message || 'Could not restore original queue position.' });
+      return ok({ success: true });
+    } catch (error) {
+      return fail({ code: 'INTERNAL_ERROR', message: error instanceof Error ? error.message : 'Could not restore queue position.' });
+    }
+  }
+
+  async callQueueLine(lineId: string, managerUserId: string, reason: string): Promise<Result<{ success: boolean }>> {
+    try {
+      const { data, error } = await getServiceRoleClient().rpc('call_service_line', {
+        p_line_id: lineId, p_actor_id: managerUserId, p_reason: reason,
+      });
+      if (error) return fail({ code: 'INTERNAL_ERROR', message: error.message });
+      if (!data?.success) return fail({ code: data?.code || 'CONFLICT', message: data?.message || 'Could not call ticket.' });
+      return ok({ success: true });
+    } catch (error) {
+      return fail({ code: 'INTERNAL_ERROR', message: error instanceof Error ? error.message : 'Could not call ticket.' });
     }
   }
 
@@ -764,43 +811,14 @@ export class ManagerOperationsRepository {
   ): Promise<Result<{ success: boolean }>> {
     try {
       const client = getServiceRoleClient();
-      const now = new Date().toISOString();
-
-      const { data: line } = await client.from('visit_service').select('*').eq('id', lineId).single();
-      if (!line) return fail({ code: 'NOT_FOUND', message: 'Line not found' });
-
-      await client
-        .from('visit_service')
-        .update({
-          status: 'in_progress',
-          staff_user_id: staffId,
-          started_at: now,
-        })
-        .eq('id', lineId);
-
-      // Update parent visit to in_service if queued
-      await client.from('visit').update({ status: 'in_service' }).eq('id', line.visit_id);
-
-      await client.from('queue_override').insert({
-        visit_service_id: lineId,
-        by_user_id: managerUserId,
-        reason_code: reasonCode,
+      const { data, error } = await client.rpc('manager_start_called_queue_line', {
+        p_line_id: lineId,
+        p_actor_id: managerUserId,
+        p_staff_id: staffId,
+        p_reason: reasonCode,
       });
-
-      await client.from('audit_log').insert({
-        organization_id: line.organization_id || 'a0000000-0000-0000-0000-000000000001',
-        location_id: this.locId,
-        actor_id: managerUserId,
-        actor_role: 'manager',
-        action: 'START_OUT_OF_ORDER',
-        entity_type: 'visit_service',
-        entity_id: lineId,
-        category: 'operations',
-        reason: reasonCode,
-        before: { status: line.status, started_at: line.started_at },
-        after: { status: 'in_progress', started_at: now },
-      });
-
+      if (error) return fail({ code: 'INTERNAL_ERROR', message: error.message });
+      if (!data?.success) return fail({ code: data?.code || 'CONFLICT', message: data?.message || 'Could not start this line.' });
       return ok({ success: true });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error starting line out of order';

@@ -1,7 +1,7 @@
 'use server';
 
-import {
-  ReceptionOperationsRepository,
+import { ReceptionOperationsRepository } from '../models/reception.repository';
+import type {
   ReceptionCustomerMatch,
   ReceptionStylistOption,
   ReceptionServiceLineDraft,
@@ -13,16 +13,6 @@ import {
 import { getAuthUser } from '@/modules/auth';
 
 const receptionRepo = new ReceptionOperationsRepository();
-
-export type {
-  ReceptionCustomerMatch,
-  ReceptionStylistOption,
-  ReceptionServiceLineDraft,
-  ReceptionQueueItem,
-  TabletDraftSession,
-  ReceptionKioskOrder,
-  ReceptionKioskOrderListItem,
-};
 
 async function kioskActor() {
   const user = await getAuthUser();
@@ -107,6 +97,7 @@ export async function getLiveReceptionQueueAction() {
 export async function createVisitAction(payload: {
   customer: { id?: string; phone: string; first_name: string };
   lines: ReceptionServiceLineDraft[];
+  audience: 'men' | 'women' | 'both';
   discount_ugx?: number;
   discount_reason?: string;
   payment?: {

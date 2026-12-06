@@ -1,14 +1,12 @@
 'use server';
 
-import {
-  VisitRepository,
+import { VisitRepository } from '../models/visit.repository';
+import type {
   VisitRecord,
   QueueDisplayBoardState,
-  QueueDisplayBoardItem,
 } from '../models/visit.repository';
-import { Result } from '@/shared/models/result';
-
-export type { VisitRecord, QueueDisplayBoardState, QueueDisplayBoardItem };
+import type { Result } from '@/shared/models/result';
+import { z } from 'zod';
 
 class VisitController {
   private repo = new VisitRepository();
@@ -34,6 +32,22 @@ export async function getLiveQueueAction(): Promise<Result<VisitRecord[]>> {
 export async function getQueueDisplayBoardAction(): Promise<Result<QueueDisplayBoardState>> {
   const repo = new VisitRepository();
   return repo.getQueueDisplayBoard();
+}
+
+export async function pairQueueDisplayAction(pairingCode: string) {
+  const parsed = z.string().regex(/^\d{6}$/).safeParse(pairingCode);
+  if (!parsed.success) {
+    return { success: false as const, error: { code: 'VALIDATION_ERROR', message: 'Enter the six-digit pairing code.' } };
+  }
+  return new VisitRepository().pairQueueDisplay(pairingCode);
+}
+
+export async function verifyQueueDisplayPairingAction(sessionToken: string) {
+  const parsed = z.string().regex(/^[A-Za-z0-9_-]{40,60}$/).safeParse(sessionToken);
+  if (!parsed.success) {
+    return { success: false as const, error: { code: 'VALIDATION_ERROR', message: 'Queue display session is invalid.' } };
+  }
+  return new VisitRepository().isQueueDisplayPaired(sessionToken);
 }
 
 export async function startServiceLineAction(lineId: string, reason?: string): Promise<Result<{ success: boolean }>> {

@@ -31,6 +31,7 @@ export interface ReceptionStylistOption {
 
 export interface ReceptionServiceLineDraft {
   service_id: string;
+  audience: 'men' | 'women' | 'both';
   variant_id: string;
   service_name: string;
   variant_name: string;
@@ -166,6 +167,7 @@ export class ReceptionOperationsRepository {
         ...order,
         lines: order.services.map((line) => ({
           service_id: '', variant_id: '', service_name: line.service_name,
+          audience: 'both',
           variant_name: line.variant_name, list_price_ugx: 0, min_price_ugx: 0,
           max_price_ugx: 0, expected_minutes: 0, preferred_stylist_strict: false,
           concurrent_with_previous: false,
@@ -221,6 +223,7 @@ export class ReceptionOperationsRepository {
         claimant_name: row.claimant_name || null,
         lines: (Array.isArray(row.lines) ? row.lines : []).map((line: any) => ({
           service_id: line.service_id,
+          audience: line.audience === 'men' || line.audience === 'women' ? line.audience : 'both',
           variant_id: line.variant_id,
           service_name: line.service_name,
           variant_name: line.variant_name,
@@ -443,7 +446,7 @@ export class ReceptionOperationsRepository {
       const { data, error } = await client
         .from('visit')
         .select(`
-          id, ticket_code, status, queued_at, customer_id, total_final_ugx,
+          id, ticket_code, status, queued_at, queue_seq, customer_id, total_final_ugx,
           customer:customer(first_name, phone_e164),
           visit_service (
             id, service_variant_id, staff_user_id, status, list_price_ugx, final_price_ugx, sequence_no, ready_at, started_at, ended_at,
@@ -453,7 +456,8 @@ export class ReceptionOperationsRepository {
         `)
         .eq('business_day_id', bdayRes.data.business_day_id)
         .in('status', ['queued', 'in_service', 'payment_pending'])
-        .order('queued_at', { ascending: true });
+        .not('queue_seq', 'is', null)
+        .order('queue_seq', { ascending: true });
 
       if (error) return fail({ code: 'INTERNAL_ERROR', message: error.message });
 
@@ -520,6 +524,7 @@ export class ReceptionOperationsRepository {
   async createVisitWithLines(payload: {
     customer: { id?: string; phone: string; first_name: string };
     lines: ReceptionServiceLineDraft[];
+    audience: 'men' | 'women' | 'both';
     receptionist_user_id: string;
     discount_ugx?: number;
     discount_reason?: string;
@@ -576,14 +581,12 @@ export class ReceptionOperationsRepository {
       const discountUgx = payload.discount_ugx || 0;
       totalFinal = Math.max(0, totalFinal - discountUgx);
 
-      // Generate Ticket Code
-      const { data: codeData, error: codeErr } = await client.rpc('next_ticket_code', {
-        p_business_day_id: bdayId,
-        p_prefix: 'A',
-      });
-      const ticketCode = codeData || 'A' + Math.floor(10 + Math.random() * 89);
+      if (!payload.payment || payload.payment.amount_ugx < totalFinal) {
+        return fail({ code: 'VALIDATION_ERROR', message: 'Record the full payment before issuing a queue ticket.' });
+      }
 
-      // 2. Insert Visit (status: 'queued' ready for immediate service dispatch)
+      // 2. Create an unissued draft. The database assigns its ticket code and
+      // FIFO position atomically with the confirmed payment below.
       const { data: visit, error: vErr } = await client
         .from('visit')
         .insert({
@@ -591,13 +594,13 @@ export class ReceptionOperationsRepository {
           location_id: 'b0000000-0000-0000-0000-000000000001',
           business_day_id: bdayId,
           customer_id: customerId,
-          status: 'queued',
+          status: 'draft',
           source: 'walk_in',
-          ticket_code: ticketCode,
+          ticket_code: null,
+          audience: payload.audience,
           total_list_ugx: totalList,
           total_discount_ugx: Math.max(0, totalList - totalFinal),
           total_final_ugx: totalFinal,
-          queued_at: new Date().toISOString(),
           created_via: 'receptionist',
         })
         .select('id')
@@ -631,7 +634,8 @@ export class ReceptionOperationsRepository {
         }
       }
 
-      // 4. Payment-First: Record payment upfront if provided
+      // 4. Payment confirmation allocates the ticket code and queue_seq in one
+      // database transaction via the payment trigger.
       let paymentId: string | undefined;
       let receiptNumber: string | undefined;
 
@@ -669,7 +673,7 @@ export class ReceptionOperationsRepository {
             business_day_id: bdayId,
             after: {
               visit_id: visit.id,
-              ticket_code: ticketCode,
+              ticket_code: null,
               method: payload.payment.method,
               amount_ugx: payload.payment.amount_ugx,
               receipt_number: receiptNumber,
@@ -677,6 +681,20 @@ export class ReceptionOperationsRepository {
           });
         }
       }
+
+      if (!paymentId) {
+        return fail({ code: 'INTERNAL_ERROR', message: 'Payment was not confirmed; no ticket was issued.' });
+      }
+
+      const { data: issuedVisit, error: issuedError } = await client
+        .from('visit')
+        .select('ticket_code, queue_seq, estimated_wait_min_at_payment, estimated_wait_max_at_payment')
+        .eq('id', visit.id)
+        .single();
+      if (issuedError || !issuedVisit?.ticket_code || !issuedVisit.queue_seq) {
+        return fail({ code: 'INTERNAL_ERROR', message: 'Payment completed, but the database did not issue a queue ticket. Ask a manager to reconcile this visit.' });
+      }
+      const ticketCode = issuedVisit.ticket_code;
 
       // 5. Log Audit Event
       await client.from('audit_log').insert({
@@ -699,9 +717,8 @@ export class ReceptionOperationsRepository {
       // Clear any pending tablet draft if phone matched
       await client.from('desk_session').delete().match({ mode: 'confirm' });
 
-      // Estimated wait calculation (15-35 min window)
-      const minWait = 15;
-      const maxWait = 35;
+      const minWait = Number(issuedVisit.estimated_wait_min_at_payment || 0);
+      const maxWait = Number(issuedVisit.estimated_wait_max_at_payment || minWait);
 
       return ok({
         ticket_code: ticketCode,
@@ -1636,11 +1653,14 @@ export class ReceptionOperationsRepository {
       }
       const bdayId = bdayRes.data.business_day_id;
 
+      const audience = app.service_id ? await client.from('service').select('audience').eq('id', app.service_id).maybeSingle() : { data: null };
+      const ticketPrefix = audience.data?.audience === 'women' ? 'W' : 'M';
       const { data: codeData } = await client.rpc('next_ticket_code', {
         p_business_day_id: bdayId,
-        p_prefix: 'A',
+        p_prefix: ticketPrefix,
       });
-      const ticketCode = codeData || 'A' + Math.floor(10 + Math.random() * 89);
+      const ticketCode = codeData;
+      if (!ticketCode) return fail({ code: 'INTERNAL_ERROR', message: 'Could not issue the appointment ticket.' });
 
       const { data: visit, error: vErr } = await client
         .from('visit')
@@ -1650,6 +1670,7 @@ export class ReceptionOperationsRepository {
           business_day_id: bdayId,
           customer_id: app.customer_id,
           status: 'queued',
+          audience: audience.data?.audience || 'both',
           source: 'appointment',
           ticket_code: ticketCode,
           queued_at: new Date().toISOString(),

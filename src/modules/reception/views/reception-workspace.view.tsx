@@ -1,16 +1,26 @@
 'use client';
 
-import { showToast } from '@/shared/lib/toast';
+import {
+  showToast } from '@/shared/lib/toast';
 import { showPrompt } from '@/shared/lib/toast';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter,
+  useSearchParams } from 'next/navigation';
 
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect, useRef } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import React,
+  { useState,
+  useEffect,
+  useRef } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import { formatUGX } from '@/shared/models/money';
 import { normalizeUgPhone } from '@/shared/models/phone';
-import { getCatalogueAction, CatalogueServiceItem, CatalogueVariantItem } from '@/modules/catalogue';
+import { getCatalogueAction,
+  CatalogueServiceItem,
+  CatalogueVariantItem } from '@/modules/catalogue';
 import { printVisitReceipt } from '@/modules/payments';
 import {
   getBusinessDayStatusAction,
@@ -25,12 +35,6 @@ import {
   finishLineOnBehalfAction,
   markStaffAttendanceOnBehalfAction,
   getTabletDraftAction,
-  ReceptionCustomerMatch,
-  ReceptionStylistOption,
-  ReceptionServiceLineDraft,
-  ReceptionQueueItem,
-  ReceptionKioskOrder,
-  TabletDraftSession,
   getPendingKioskOrdersAction,
   claimKioskOrderAction,
   touchKioskClaimAction,
@@ -39,6 +43,7 @@ import {
   confirmKioskOrderAction,
   getKioskDiscountApprovalAction,
 } from '../controllers/reception.actions';
+import type { ReceptionCustomerMatch, ReceptionStylistOption, ReceptionServiceLineDraft, ReceptionQueueItem, ReceptionKioskOrder, TabletDraftSession } from '../models/reception.repository';
 import {
   Search,
   Plus,
@@ -90,6 +95,7 @@ export function ReceptionWorkspaceView() {
   const [catalogue, setCatalogue] = useState<CatalogueServiceItem[]>([]);
   const [searchServiceQuery, setSearchServiceQuery] = useState<string>('');
   const [lines, setLines] = useState<ReceptionServiceLineDraft[]>([]);
+  const [audienceChoice, setAudienceChoice] = useState<'men' | 'women' | null>(null);
 
   // Negotiated Price Modal / State
   const [editingCustomPriceIndex, setEditingCustomPriceIndex] = useState<number | null>(null);
@@ -396,6 +402,7 @@ export function ReceptionWorkspaceView() {
       const parentService = catalogue.find((s) => s.variants.some((vx) => vx.id === v.id));
       return {
         service_id: parentService?.id || '',
+        audience: parentService?.audience || 'both',
         variant_id: v.id,
         service_name: parentService?.name || 'Selected Service',
         variant_name: v.name,
@@ -420,6 +427,7 @@ export function ReceptionWorkspaceView() {
 
     const newLine: ReceptionServiceLineDraft = {
       service_id: service.id,
+      audience: service.audience,
       variant_id: variant.id,
       service_name: service.name,
       variant_name: variant.name,
@@ -507,6 +515,16 @@ export function ReceptionWorkspaceView() {
       showToast('Please add at least one service to build a visit.');
       return;
     }
+    const inferredAudience = lines.length > 0 && lines.every((line) => line.audience === 'men')
+      ? 'men'
+      : lines.length > 0 && lines.every((line) => line.audience === 'women')
+        ? 'women'
+        : null;
+    const visitAudience = inferredAudience || audienceChoice;
+    if (!visitAudience) {
+      showToast('Choose Men or Women for this visit before issuing its ticket.');
+      return;
+    }
     if (upfrontMethod === 'momo' && !upfrontMomoRef.trim()) {
       showToast('Mobile Money reference is mandatory to record upfront payment.');
       return;
@@ -552,6 +570,7 @@ export function ReceptionWorkspaceView() {
     const res = await createVisitAction({
       customer: customerPayload,
       lines,
+        audience: visitAudience,
       discount_ugx: isDiscountAboveLimit ? 0 : discountAmount,
       discount_reason: discountReason || undefined,
       payment: {
@@ -1013,6 +1032,25 @@ export function ReceptionWorkspaceView() {
                       </div>
                     ))}
                   </div>
+                )}
+                {lines.length > 0 && !lines.every((line) => line.audience === 'men') && !lines.every((line) => line.audience === 'women') && (
+                  <fieldset className="rounded-xl border border-slate-200 bg-white p-3">
+                    <legend className="px-1 text-xs font-semibold text-slate-700">Visit audience</legend>
+                    <p className="mb-2 text-[11px] text-slate-500">These services include both audiences. Choose the ticket prefix for this customer.</p>
+                    <div className="flex gap-2">
+                      {(['men', 'women'] as const).map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          aria-pressed={audienceChoice === option}
+                          onClick={() => setAudienceChoice(option)}
+                          className={`min-h-10 rounded-lg border px-4 text-xs font-semibold capitalize ${audienceChoice === option ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-700'}`}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
                 )}
               </div>
 
@@ -1611,7 +1649,7 @@ export function ReceptionWorkspaceView() {
             </div>
             <p className="text-xs text-slate-600">
               {managerRequestModal.kind === 'remove_started_line'
-                ? 'A service line that has already started cannot be cancelled by reception. Requesting approval will alert Joan Tumusiime.'
+                ? 'A service line that has already started cannot be cancelled by reception. Requesting approval will alert the manager.'
                 : 'Price dispute adjustments require manager authorization.'}
             </p>
             <div className="space-y-2">
