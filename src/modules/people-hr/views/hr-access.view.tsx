@@ -1,10 +1,16 @@
 'use client';
 
-import { showConfirm } from '@/shared/lib/toast';
+import {
+  showConfirm } from '@/shared/lib/toast';
 
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useEffect, useState } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import React,
+  { useEffect,
+  useState } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   Shield,
@@ -18,7 +24,7 @@ import {
   Undo2,
   RefreshCw,
   Loader2,
-} from 'lucide-react';
+  } from 'lucide-react';
 import {
   getStaffDirectoryAction,
   getPendingManagerRevocationsAction,
@@ -26,10 +32,8 @@ import {
   resetPinAction,
   revokeDeviceAction,
   getPairedDevicesAction,
-  type HrStaffMember,
-  type HrPendingRevocationItem,
-  type HrPairedDeviceItem,
 } from '../controllers/hr.actions';
+import type { HrStaffMember, HrPendingRevocationItem, HrPairedDeviceItem } from '../models/hr.repository';
 import { openCredentialSlip } from '@/shared/views/ui/credential-slip-actions';
 
 export function HrAccessView() {

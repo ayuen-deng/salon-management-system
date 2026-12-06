@@ -433,7 +433,7 @@ export function OwnerSettingsView() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. David Kato"
+                  placeholder="e.g. Staff Member"
                   value={hrForm.fullName}
                   onChange={(e) => setHrForm({ ...hrForm, fullName: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-[#EDEFF3] bg-white focus:outline-none focus:border-[#1F4FD8]"
@@ -446,7 +446,7 @@ export function OwnerSettingsView() {
                   <input
                     type="text"
                     required
-                    placeholder="+256772000003"
+                    placeholder="+2567xx xxx xxx"
                     value={hrForm.phone}
                     onChange={(e) => setHrForm({ ...hrForm, phone: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-[#EDEFF3] bg-white tabular-nums focus:outline-none focus:border-[#1F4FD8]"

@@ -14,8 +14,6 @@ import { getAuthUser } from '@/modules/auth';
 
 const staffRepo = new StaffRepository();
 
-export type { StaffPortalState, StaffQueueItem, StaffAppointmentItem, StaffTargetInfo, StaffLeaveRequest, StaffLeavePreview, StaffLeaveBalance };
-
 export async function getStaffQueueAction() {
   const authUser = await getAuthUser();
   if (!authUser) {
@@ -24,12 +22,30 @@ export async function getStaffQueueAction() {
   return staffRepo.getStaffPortalQueue(authUser.id);
 }
 
-export async function startStaffLineAction(lineId: string) {
+export async function startStaffLineAction(lineId: string, reason?: string) {
   const authUser = await getAuthUser();
   if (!authUser) {
     return { success: false as const, error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } };
   }
-  return staffRepo.startLine(lineId, authUser.id);
+  return staffRepo.startLine(lineId, authUser.id, reason);
+}
+
+export async function callStaffLineAction(lineId: string, reason?: string) {
+  const authUser = await getAuthUser();
+  if (!authUser || authUser.role !== 'staff') return { success: false as const, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  return staffRepo.callLine(lineId, authUser.id, reason);
+}
+
+export async function recallStaffLineAction(lineId: string) {
+  const authUser = await getAuthUser();
+  if (!authUser || authUser.role !== 'staff') return { success: false as const, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  return staffRepo.recallLine(lineId, authUser.id);
+}
+
+export async function noShowStaffLineAction(lineId: string, reason: string) {
+  const authUser = await getAuthUser();
+  if (!authUser || authUser.role !== 'staff') return { success: false as const, error: { code: 'FORBIDDEN', message: 'Staff access required.' } };
+  return staffRepo.noShowLine(lineId, authUser.id, reason);
 }
 
 export async function finishStaffLineAction(lineId: string) {

@@ -1,20 +1,25 @@
 'use client';
 
-import { showToast } from '@/shared/lib/toast';
+import {
+  showToast } from '@/shared/lib/toast';
 import { showConfirm } from '@/shared/lib/toast';
 
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import React,
+  { useState,
+  useEffect } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   getStaffListAction,
   toggleStaffStatusAction,
   setStaffTargetAction,
   resetManagerStaffPinAction,
-  type ManagerStaffMember,
-  type StaffTargetSetting,
 } from '../controllers/manager-nav.actions';
+import type { ManagerStaffMember, StaffTargetSetting } from '../models/manager-operations.repository';
 import { Users, Shield, Phone, Calendar, CheckCircle2, Award, Target, TrendingUp, X } from 'lucide-react';
 import { StaffSkillsEditor } from '@/shared/views/ui/staff-skills-editor';
 import { getStaffSkillsEditorAction, saveStaffSkillsAction, type StaffSkillService } from '@/modules/staff-skills';

@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function ReconciliationPage() {
   return (
-    <AppShell role="manager" userDisplayName="Joan (Manager)" pageTitle="Reconciliation">
+    <AppShell role="manager" userDisplayName="Manager" pageTitle="Reconciliation">
       <ManagerReconciliationView />
     </AppShell>
   );

@@ -1,5 +1,6 @@
 import { getAttendanceGateDetailsAction } from '@/modules/day/controllers/attendance.actions';
 import { AttendanceGateView } from '@/shared/views/layout/attendance-gate.view';
+import { WorkspaceAttendanceProvider } from '@/shared/views/layout/workspace-attendance-provider';
 import { getRoleHome } from '@/shared/models/roles';
 import { redirect } from 'next/navigation';
 
@@ -17,5 +18,5 @@ export default async function AttendanceGatePage({
   const next = requestedNext === getRoleHome(details.role) || requestedNext.startsWith(allowedPrefix)
     ? requestedNext
     : getRoleHome(details.role);
-  return <AttendanceGateView details={details} next={next} />;
+  return <WorkspaceAttendanceProvider><AttendanceGateView details={details} next={next} /></WorkspaceAttendanceProvider>;
 }

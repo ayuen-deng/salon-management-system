@@ -6,7 +6,7 @@
 - Unpaid orders expire after the configured 20-minute default. Follow the Phase 2 reception handoff below to review and pay an order.
 - Managers can inspect expired/cancelled kiosk orders under **Manager → Visits → Abandoned**; those records are read-only.
 
-This script walks through the Aisha journey (A to Z) and all edge cases detailed in the specification.
+This script describes the customer journey and edge cases for review. Use synthetic records through authenticated staging UI workflows only.
 
 ## HR Attendance and Leave Policy (Phase 3)
 
@@ -15,7 +15,7 @@ This script walks through the Aisha journey (A to Z) and all edge cases detailed
 - Open **Working Hours** to edit standard hours, grace periods, working days, and the optional receptionist override. Explain that a rota shift wins over the default and an attendance policy snapshot remains attached to clocked days.
 - Open **HR → Leave** to see policy and balances. Role entitlement fields are intentionally blank until the salon owner confirms its policy. Set the leave-year start and public holiday dates as needed, then save; per-person blank overrides mean use the role default.
 - Annual leave affects the remaining balance only on scheduled workdays, with configured holidays excluded. Pending is displayed separately. Unpaid and other approved leave do not reduce annual leave balance. Do not add reasons or medical details to leave entries.
-- Phase 3 migration `20261106000002_hr_attendance_leave_policy.sql` must be reviewed and applied before this module can use the live database views and policy RPCs. Until then, use the existing demo environment for UI review only.
+- Phase 3 migration `20261106000002_hr_attendance_leave_policy.sql` must be reviewed and applied before this module can use the live database views and policy RPCs.
 
 ## Staff Leave and Notifications (Phase 4)
 
@@ -28,40 +28,22 @@ This script walks through the Aisha journey (A to Z) and all edge cases detailed
 
 ---
 
-## 1. Setup & Credentials (Dev Prototype)
-Every role can log in using their simple **Username** and **6-Digit PIN**:
+## 1. Setup & Credentials
 
-| Role | Username | 6-Digit PIN | Person | Description |
-|---|---|---|---|---|
-| **owner** | `owner` | `111111` | Godfrey Mugisha | Remote monitor from Kampala |
-| **manager** | `manager` | `222222` | Joan Tumusiime | Full operational & day-close authority |
-| **hr** | `hr` | `333333` | David Kato | Staff directory & weekly rota management |
-| **receptionist** | `reception` *(or `mary`)* | `444444` | Mary Namubiru | Intake desk & queue ticket issuer |
-| **staff** | `grace` *(or `staff`)* | `555555` | Grace Atuhaire | Hair Stylist (Station 3) |
-| **staff** | `sarah` | `555555` | Sarah Kobusingye | Hair Stylist |
-| **staff** | `peter` | `555555` | Peter Byamukama | Barber |
-| **staff** | `rose` | `555555` | Rose Kyomugisha | Wash Assistant |
-
-*Note: These credentials apply when `NEXT_PUBLIC_DEMO_SIMPLE_LOGIN=true`. In production mode (`false`), Owner, Manager, and HR authenticate using their email and secure password.*
-
-### Dedicated Owner Account Management (Post-Meeting Handover)
-To hand the owner his login, test it on his phone, and safely rotate or disable it immediately after the meeting:
-- **Rotate PIN**: `npm run owner:rotate` (generates and sets a new random 6-digit PIN)
-- **Disable Access**: `npm run owner:disable` (bans and marks owner profile inactive)
-- **Restore Default**: `npm run owner:enable` (reactivates with default PIN `111111`)
+Use a staging account provisioned through the authenticated application workflow. Do not use credentials from older demo documentation; those fixture values have been removed and must be treated as exposed if they were ever assigned to a real account. Legacy auth-seed and owner-account CLI commands are disabled. Rotate affected accounts through the app.
 
 ---
 
 ## 2. Interactive Role Surfaces
 Navigate to `http://localhost:3000` to access the hub:
 1. **Reception Desk (`/reception`)**:
-   - Customer lookup by Ugandan phone format (`0772123456`).
+   - Customer lookup using a synthetic test number accepted by the staging form.
    - Service selection with live price calculation in integer UGX.
    - Live queue status monitor.
 2. **Customer Desk Tablet (`/desk`)**:
    - **Menu Mode**: Browse catalogue and variants.
    - **Select Mode**: Customer builds a live draft basket.
-   - **Confirm Mode**: Reads phone number back in bold font (`Is this 0772 123 456?`), displays total and SMS consent checkbox, generates ticket code (e.g. `A17`).
+   - **Confirm Mode**: Confirms the synthetic test phone number, displays the total and privacy notice, then generates a ticket code.
 3. **Queue Display TV (`/display/queue`)**:
    - Seating area board with high-contrast text.
    - Left column: **Now Serving** with station/stylist.
@@ -71,11 +53,11 @@ Navigate to `http://localhost:3000` to access the hub:
    - Minimal task card: shows current assigned ticket, service name, and **Start** / **Done** buttons.
    - Clicking **Done** immediately releases the station and staff member (zero hold-and-wait).
 5. **Manager Portal (`/manager`)**:
-   - Live approvals inbox for discounts over Mary's UGX 5,000 limit.
+   - Live approvals inbox for discounts over Receptionist's UGX 5,000 limit.
    - Daily statement reconciliation for Mobile Money vs cash.
    - Two-step day closing with cash count checklist.
 6. **HR Management Workspace (`/hr`)**:
-   - People and access management exclusively (David Kato). Zero customer records, zero prices, zero UGX, zero revenue data.
+   - People and access management exclusively (HR). Zero customer records, zero prices, zero UGX, zero revenue data.
    - **Overview (`/hr`)**: Real-time staff present, on leave, late, not in yet, needs attention, and recent people changes.
    - **Staff Directory (`/hr/staff`)**: Full employee roster with onboarding/offboarding checklists, role assignment, and CSV export.
    - **Access Governance (`/hr/access`)**: Instant PIN resets, immediate account revocation, manager revocation confirmation, and device access controls.

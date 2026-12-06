@@ -1,18 +1,19 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
 import Link from 'next/link';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import { StatCard } from '@/shared/views/ui/stat-card';
 import {
   getManagerTodayOverviewAction,
-  ManagerTodayStats,
-  ManagerQueueItem,
-  ManagerAttendanceSummary,
-  ManagerRecentActivity,
 } from '../controllers/manager-nav.actions';
+import type { ManagerTodayStats, ManagerQueueItem, ManagerAttendanceSummary, ManagerRecentActivity } from '../models/manager-operations.repository';
 import { BusinessDayState, OpenDayModal } from '@/modules/day';
 import { formatDuration } from '@/shared/lib/format-duration';
 import { AttendanceStatusChip } from '@/shared/views/ui/attendance-status-chip';

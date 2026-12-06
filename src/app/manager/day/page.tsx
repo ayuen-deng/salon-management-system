@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function DayPage() {
   return (
-    <AppShell role="manager" userDisplayName="Joan (Manager)" pageTitle="Day">
+    <AppShell role="manager" userDisplayName="Manager" pageTitle="Day">
       <ManagerDayView />
     </AppShell>
   );

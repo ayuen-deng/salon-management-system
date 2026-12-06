@@ -1,8 +1,14 @@
 'use client';
 
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import React,
+  { useState,
+  useEffect } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   closeBusinessDayAction,
@@ -11,8 +17,8 @@ import {
   undoCloseAction,
   reopenBusinessDayAction,
   getReconciliationDataAction,
-  type ManagerReconciliationData,
 } from '../controllers/manager-nav.actions';
+import type { ManagerReconciliationData } from '../models/manager-operations.repository';
 import {
   getTodayDayAction,
   getOlderOpenDayAction,

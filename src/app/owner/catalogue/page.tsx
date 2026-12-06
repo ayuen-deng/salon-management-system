@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function OwnerCataloguePage() {
   return (
-    <AppShell role="owner" userDisplayName="Godfrey (Owner)" pageTitle="Catalogue">
+    <AppShell role="owner" userDisplayName="Owner" pageTitle="Catalogue">
       <SharedCatalogueBoardView userRole="owner" />
     </AppShell>
   );

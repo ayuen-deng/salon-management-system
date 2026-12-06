@@ -1,18 +1,23 @@
 'use client';
 
-import { showToast } from '@/shared/lib/toast';
+import {
+  showToast } from '@/shared/lib/toast';
 
-import React, { useState, useEffect } from 'react';
+import React,
+  { useState,
+  useEffect } from 'react';
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   getCatalogueAction,
   getStaffListAction,
   enterPaperVisitAction,
-  type ManagerCatalogueItem,
-  type ManagerStaffMember,
 } from '../controllers/manager-nav.actions';
+import type { ManagerCatalogueItem, ManagerStaffMember } from '../models/manager-operations.repository';
 import { formatUgx } from '@/shared/models/money';
 import { FileEdit, CheckCircle2, AlertCircle } from 'lucide-react';
 
@@ -133,7 +138,7 @@ export function ManagerPaperEntryView() {
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Customer Phone Number</label>
                 <input
                   type="text"
-                  placeholder="+256772000000"
+                  placeholder="+2567xx xxx xxx"
                   className="w-full text-xs tabular-nums border rounded-lg p-2.5"
                   value={form.customerPhone}
                   onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}

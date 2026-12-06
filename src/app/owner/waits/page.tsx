@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function WaitsPage() {
   return (
-    <AppShell role="owner" userDisplayName="Godfrey Mugisha" pageTitle="Waits and services">
+    <AppShell role="owner" userDisplayName="Owner" pageTitle="Waits and services">
       <OwnerWaitsView />
     </AppShell>
   );

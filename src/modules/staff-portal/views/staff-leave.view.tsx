@@ -1,11 +1,27 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState } from 'react';
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import { CalendarDays, CheckCircle2, Clock3, Loader2, XCircle } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/views/ui/card';
+import { CalendarDays,
+  CheckCircle2,
+  Clock3,
+  Loader2,
+  XCircle } from 'lucide-react';
+import { Card,
+  CardContent,
+  CardHeader,
+  CardTitle } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
-import { cancelMyLeaveRequestAction, getMyLeaveDataAction, previewMyLeaveRequestAction, requestMyLeaveAction, type StaffLeaveBalance, type StaffLeavePreview, type StaffLeaveRequest } from '../controllers/staff.actions';
+import { cancelMyLeaveRequestAction,
+  getMyLeaveDataAction,
+  previewMyLeaveRequestAction,
+  requestMyLeaveAction,
+} from '../controllers/staff.actions';
+import type { StaffLeaveBalance, StaffLeavePreview, StaffLeaveRequest } from '../models/staff.repository';
 
 type LeaveType = StaffLeaveRequest['leave_type'];
 const todayInKampala = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Kampala' }).format(new Date());

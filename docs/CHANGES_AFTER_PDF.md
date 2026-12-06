@@ -1,5 +1,12 @@
 # CHANGES AFTER PDF SPECIFICATION
 
+## Queue identity and customer call flow (Phase 1 amendment, 2026-12-04)
+- Full confirmed payment is the queue-entry boundary. The database assigns an immutable per-business-day FIFO `queue_seq` and an audience ticket code (`M` for men, `W` for women) in the payment transaction. `K` remains reserved for unpaid kiosk orders and `P` for paper-entry references. Unpaid drafts remain without a queue ticket.
+- Reception must select an audience when selected services do not determine one. Mixed services use the explicitly selected audience.
+- Staff and managers call a customer before starting service. Calls, recalls, no-shows, queue overrides, and restoration of the original position require database authorization and append-only audit records. Starting out of FIFO order requires a reason.
+- Payment-time wait ranges are estimated from expected minutes already ahead in the persisted FIFO queue and active clocked-in staff, then stored on the visit. The estimate is a planning range, not a guarantee.
+- Phase 1 local implementation is represented by migrations `20261204000001`–`20261204000003`, staff and manager queue repositories/controllers/views, and `supabase/tests/queue_fifo_call_flow.sql`. Validation results are recorded in `docs/VERIFICATION.md` after local checks complete. Production is untouched.
+
 **Project:** Mzuri Unisex Salon Management System (Mbarara)  
 **Spec of Record:** `docs/salon_operations_walkthrough.pdf`  
 **Precedence Rule:** Where prompt specifications and implementation requirements depart from the walkthrough PDF, this document records the binding new rule.
@@ -409,3 +416,38 @@
 - Operational Server Action requests made while not clocked in receive a structured `not_clocked_in` response. Staff with an in-progress service cannot take a break or clock out.
 - Migration `20261107000005_attendance_workspace_gate.sql` installs the service-only attendance predicate and is applied to production. `supabase/tests/attendance_workspace_gate.sql` verifies Not In, In, Break, Out, and Owner-exempt states in a rollback transaction.
 - Phase 2 implementation is ready for review. No commit or push was made.
+
+## 29. Database-first FIFO Queue and Call Step (2026-12-04)
+- Added forward-only local migrations for per-business-day queue sequence allocation, M/W ticket prefixes with K/P reserved for kiosk/paper, a persisted payment-time wait estimate, called/recall/no-show handling, audited out-of-order overrides, manager queue-position restoration, and role-scoped RPC grants.
+- Reception now creates paid visits without client-generated ticket numbers; database payment handling allocates the ticket and queue sequence atomically. Staff and manager flows use database RPCs for call-before-start and queue exceptions.
+- Updated the staff, manager and public display queue views to sort by the persisted sequence and display called tickets. Kept model types outside Next.js `use server` action modules so server-action exports remain async-only.
+- Local Docker migrations `20261204000001`–`20261204000003` and `supabase/tests/queue_fifo_call_flow.sql` passed; local pgTAP suite passed all 71 assertions. No staging or production migrations were run for this change.
+- The optimized local production build passed `npm run perf:check`; 120 browser samples are recorded in `artifacts/performance/phase1-queue-local-production.json`. The separate `next dev` diagnostic is in `artifacts/performance/phase1-queue-local.json` and is not the release baseline.
+- See `docs/VERIFICATION.md` for correctness checks and the remaining slow-network sign-in content delay. Phase 1 is ready for review; no commit or push was made.
+
+## Queue display redesign and paired announcements (Phase 2, 2026-12-04)
+
+- Replaced the public queue board’s three-column list with a called-ticket hero, active-service panel, counters, next-three list, compact waiting tickets, Kampala clock/date, salon identity, and persisted instruction line.
+- Public queue data remains codes-only for customers. Called and serving states show staff first names only. The repository does not read customer name or phone fields.
+- Added data-free public Realtime invalidations for queue state and device revocations. Display tabs refetch through the server action; a 20-second recovery poll covers dropped Realtime subscriptions.
+- Added queue-screen pairing using the existing Manager → Devices code. Pairing codes are one-use, sessions are stored hashed under the existing protected session table, and sound is unavailable until the server confirms the screen remains paired.
+- Browser voice is off by default and requires a user gesture. A soft Web Audio chime precedes speech; queued calls are spoken sequentially. Unsupported speech leaves the visual call board active and provides a fallback message.
+- Seeded `queue_display_settings` with safe defaults, including the reception instruction, counters/clock visible, and voice disabled. Manager controls for these settings remain Phase 3 work.
+- Added focused Vitest coverage for ticket pronunciation and sequential speech queue behavior, plus pgTAP checks for server-only pairing RPCs, protected device sessions, public invalidation payload boundaries, and safe initial settings.
+- Reduced the queue route's reported first-load JavaScript from 368 KB to 180 KB by importing only its required controllers. Replaced the downloaded Inter webfont with the Windows/system font stack to avoid a render-blocking network dependency on salon TVs.
+- Queue invalidations now refresh only queue data; business-day status listens on its own data-free signal and updates on the 20-second recovery check. Queue event bursts are coalesced, and the Kampala clock is isolated so its one-second tick does not rerender the board.
+- Scoped the attendance provider to the authenticated workspace layouts and attendance-gate route, keeping it out of the global public queue layout. The public route remains at 180 KB first-load JavaScript in the production build.
+- Verification and the remaining 4G first-paint issue are recorded in `docs/VERIFICATION.md`; no production or staging database was changed for Phase 2.
+- Latest 20-run Uganda 4G queue measurement recorded first visual p50/p75/p95 2,208/2,472/2,852 ms and content p50/p95 301/447 ms, with 206,354 bytes of JavaScript. LCP p75 was 2,668 ms against the 2,500 ms budget, so the performance gate remains open. See `docs/PERFORMANCE.md` and `docs/VERIFICATION.md`.
+- Queue follow-up fixed the ambiguous assigned-stylist embed and server-renders the queue snapshot via MVC controllers. The client board was split into display markup, realtime refresh, pairing/audio controls, and a live Kampala clock. A focused SSR regression test was added. The exact final 20-run local 4G gate still fails (content p95 10,528 ms; LCP p75 10,408 ms); the Phase 2 speed gate stays open. Do not use this localhost result as hosted staging or production evidence. See the dated 2026-12-05 continuation in `docs/PERFORMANCE.md` and `docs/VERIFICATION.md`.
+
+## QA safety boundary (2026-12-06)
+
+- Retired the legacy QA runner's hardcoded staff credentials and unsupported pass claims. The old `docs/QA_REPORT.md` metrics and scenario results are invalid as release evidence.
+- Added a fail-closed target guard and a no-store test-day target attestation available only when the server explicitly uses `APP_ENV=local` with local Supabase or `APP_ENV=staging` with the approved staging project.
+- The replacement QA smoke check only reads the public kiosk and queue display. It does not sign in or mutate salon data. Full business-day and ACID test runners remain separate follow-up work.
+- Disabled legacy browser/login/screenshot helpers and direct demo-auth/owner-account scripts that embedded fixtures or permitted unguarded admin writes. Historical Git revisions may still contain those old fixtures; do not reuse any credential that was ever assigned to a real account.
+- Retired all legacy scripts that loaded `.env.local` or service-role credentials, including database seeding/reset, direct mutation tests, metadata/category tools, and data-dumping diagnostics. Updated demo guidance to use synthetic records through authenticated application workflows. `npm run check:qa-safety` enforces the retired-entry-point boundary; only the explicit localhost scratch `perf:seed` utility remains.
+- Removed prefilled customer phone information and stale staff identity/phone examples from source UI views; the reception phone field starts empty, and the legacy HR sample view no longer embeds staff records.
+- Replaced static role identities and mobile-number samples in page fallbacks, printable forms, bootstrap/demo fixtures, and traceability documentation with role labels or synthetic identifiers. The edited seed fixture was not applied to any hosted database and does not change existing records.
+- User confirmed the dedicated staging database was resumed and shows Healthy in the Supabase dashboard. This does not establish app connectivity or migration status. No staging or production writes were performed.

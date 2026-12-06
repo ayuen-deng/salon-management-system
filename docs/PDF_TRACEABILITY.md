@@ -1,5 +1,15 @@
 # PDF Traceability Matrix: Salon Operations Walkthrough vs. Implemented System
 
+## Queue FIFO and Call-step amendment (2026-12-04)
+| Requirement | Implementation | Validation state |
+|---|---|---|
+| Assign queue position only after full payment; preserve FIFO order by business day | `visit.queue_seq`, transactional payment trigger, `next_queue_seq`, queue repositories sort by `queue_seq` | Local migration and pgTAP verification pending in this change |
+| M/W customer ticket prefixes; reserve K/P for kiosk and paper | `visit.audience`, ticket counter and server-side ticket allocator | Local tests pending |
+| Call before Start; bounded Recall; reasoned No-show; restore original position | `visit_service` call metadata, staff/manager actions, protected RPCs, audit rows, manager recovery panel | Local tests pending |
+| Store a payment-time wait range based on work ahead and available staff | `estimated_wait_min_at_payment`, `estimated_wait_max_at_payment` populated by payment trigger | Local tests pending; performance results to be recorded |
+
+This amendment supersedes earlier A/P queue-ticket wording for newly issued queue tickets. Kiosk drafts continue to retain their K order code until paid.
+
 ## Kiosk order handoff amendment
 - Phase 1 kiosk flow stores a pending draft visit and service lines under a per-day `K` order code. `ticket_code` remains null; customers are not queued before payment.
 - The kiosk requires a paired reception tablet session, validates name/phone/catalogue and business-day status on the server, uses an idempotency key, and expires unpaid orders after the configured interval (default 20 minutes).
@@ -35,8 +45,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **Owner** | 9 items (Dashboard, Visits, Payments, Staff, Waits, Summaries, Audit, Customers, Settings) | Real Dedicated Routes | **DONE** | Full operational views built; mobile bottom bar configured. |
 | **Manager** | 14 items (Today, Approvals, Queue, Visits, Appointments, Catalogue, Import, Discounts, Reconciliation, Day Close, Attendance, Devices, Customers, Print) | Real Dedicated Routes | **PLACEHOLDER SHELLS** | Thin route shells render `NeutralPlaceholderView` until manager build prompt. |
-| **Receptionist** | 8 items (Check-in, Checkout, Appointments, Customers, Customer tablet, Enter from paper, Close prep, Paper forms) | Real Dedicated Routes | **DONE** | Complete workspace for Mary Namubiru across all 8 routes. Check-in desk with Uganda phone normalizer, live queue with sequence/concurrent line logic, between-services alerts (7m warn / 15m escalate), preferred stylist wait range estimation, shared phone selection, tablet category pusher & mirror, checkout with cash & MoMo transaction verification (duplicate stamp & zero phone thermal receipt), appointments schedule with 15-min grace period and manager escalation, customer list with first-name correction and audited PDF export, close prep with active/unpaid ticket checklist and drawer count handover, shared paper entry with duplicate serial rejection, and printable backup form templates (Appendices A & B). |
-| **HR** | 8 items (Overview, Staff, Access, Attendance, Leave, Rota, Performance, Audit) | Real Dedicated Routes | **DONE** | Complete workspace for David Kato across all 8 routes. Overview with live people stat cards, attention items (manager revocations, leave, corrections), recent changes; Staff Directory with filters, profile edit, role changes (manager warning), immediate session deactivation, onboarding/offboarding checklists, and people CSV export; Access & Security with PIN reset (one-time PIN display), manager revocation confirmation/reversal review queue, and hardware device revocation; Attendance with full multi-role attendance logs, punctuality metrics, non-medical supervisor corrections, and CSV export; Leave Management with approved, off-duty, and unapproved absence tracking and approval workflow; Weekly Rota matrix driving expected staffing counts and lateness rules; Performance with measured stylist service times and attendance summaries (zero financial data); Audit Ledger restricted strictly to `people` and `access` categories with state diffs. Zero customer or money data across all screens. |
+| **Receptionist** | 8 items (Check-in, Checkout, Appointments, Customers, Customer tablet, Enter from paper, Close prep, Paper forms) | Real Dedicated Routes | **DONE** | Reception workspace overview: check-in desk with Uganda phone normalizer, live queue with sequence/concurrent line logic, between-services alerts (7m warn / 15m escalate), preferred stylist wait range estimation, shared phone selection, tablet category pusher & mirror, checkout with cash & MoMo transaction verification (duplicate stamp & zero phone thermal receipt), appointments schedule with 15-min grace period and manager escalation, customer list with first-name correction and audited PDF export, close prep with active/unpaid ticket checklist and drawer count handover, shared paper entry with duplicate serial rejection, and printable backup form templates (Appendices A & B). |
+| **HR** | 8 items (Overview, Staff, Access, Attendance, Leave, Rota, Performance, Audit) | Real Dedicated Routes | **DONE** | HR workspace overview with live people stat cards, attention items (manager revocations, leave, corrections), recent changes; Staff Directory with filters, profile edit, role changes (manager warning), immediate session deactivation, onboarding/offboarding checklists, and people CSV export; Access & Security with PIN reset (one-time PIN display), manager revocation confirmation/reversal review queue, and hardware device revocation; Attendance with full multi-role attendance logs, punctuality metrics, non-medical supervisor corrections, and CSV export; Leave Management with approved, off-duty, and unapproved absence tracking and approval workflow; Weekly Rota matrix driving expected staffing counts and lateness rules; Performance with measured stylist service times and attendance summaries (zero financial data); Audit Ledger restricted strictly to `people` and `access` categories with state diffs. Zero customer or money data across all screens. |
 | **Staff** | 2 items (My Queue, My Attendance) | Real Dedicated Routes | **DONE** | Complete mobile-first phone portal for service staff (Grace, Rose, Sarah, Peter). 3-tier scrolling queue (Now with 2-tap Done, Next with atomic pool claiming, Coming up with expected ready countdown), 10s undo window, 90m forgotten-Done reminder, offline paper fallback banner, single shared top-bar attendance control and 7-day personal history. Zero phone numbers, prices, or performance metrics. |
 
 ---
@@ -45,7 +55,7 @@
 - **Architecture Integrity:** Verified with `npm run check:architecture` (0 layer leaks).
 - **Compilation & Bundling:** Verified with `npm run build` (All 44 routes generated and bundled cleanly).
 - **Unit Test Coverage:** Verified with `npm run test` (9/9 tests pass, including live remote truth test for Owner metrics).
-- **Remote Latency:** Verified with `npm run latency:check` (~617ms to remote Supabase instance).
+- **Remote Latency:** The old helper measurement is historical only. `latency:check` is retired because it used ambient database configuration; use an explicitly verified staging target for future measurements.
 
 ## Receipt Printing (Phase 1)
 
@@ -113,4 +123,31 @@
 | Reception and manager can find unpaid kiosk orders | Dedicated paginated order views and compact Check-in card | Production list RPC installed; build succeeds; 4 read-only Playwright checks pass. |
 | Hide kiosk menu while day is closed/offline | Paired status RPC, tablet state gate, queue display closed state | Production RPC installed; day is currently open. No production close/open cycle was forced for review. |
 
+## Queue FIFO and service call lifecycle (Phase 1)
+
+| Requirement | Implementation | Verification |
+| --- | --- | --- |
+| Allocate one FIFO sequence and M/W ticket per paid visit and business day; keep K/P reserved | `20261204000001_queue_fifo_call_step.sql`, payment trigger in `20261204000002_queue_fifo_completion.sql` | Local Supabase migrations applied; pgTAP asserts sequencing, prefixes, reservation and payment-time wait estimate. |
+| Call a ticket before starting service; support recall and no-show | `call_service_line`, `recall_service_line`, `mark_queue_line_no_show`, staff queue actions | Local pgTAP checks required call state and service authorization; local UI routes return HTTP 200. |
+| Require reasons for queue overrides and record audit entries | `start_queue_service_line`, `manager_start_called_queue_line`, `restore_queue_position` | Local pgTAP checks access grants and audit action registration; manager/staff actions use database RPCs. |
+| Keep queue order in all reception, staff, manager and public display views | Reception, staff, manager and queue repositories sort by persisted `queue_seq` | `npm run check:architecture`, TypeScript, Vitest, local pgTAP; public display HTTP 200. |
+| Report interaction and content latency under salon-relevant network profiles | Playwright baseline journeys for kiosk, public queue screen and sign-in | Optimized local production build: 20 runs per journey/profile, `npm run perf:check` passed; results in `artifacts/performance/phase1-queue-local-production.json`. Slow-3G sign-in content delay remains documented in `docs/VERIFICATION.md`. |
+
 Phase 1 migrations `20261107000003` and `20261107000004` were applied directly to production. `supabase migration list --remote` reports no remote migration history for the existing project, so these targeted SQL applications do not alter that pre-existing ledger state.
+
+## QA credential and database utility safety
+
+| Requirement | Implementation | Verification |
+| --- | --- | --- |
+| Legacy utilities cannot read hosted credentials, expose row data, or mutate data directly | Retired legacy `.env.local`/service-role scripts; updated demo guidance to use authenticated app flows | `npm run check:qa-safety` checks all retired script entry points. The separately guarded `perf:seed` only accepts an explicitly named loopback scratch database. |
+
+## Phase 2: Public queue screen and voice
+
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| Called, serving, next-three, waiting and counters appear in queue order without customer PII | `src/modules/queue/views/queue-display.view.tsx`; `VisitRepository.getQueueDisplayBoard` | Public projection selects ticket/service/staff display fields only; focused speech tests and local viewport checks recorded in `docs/VERIFICATION.md`. |
+| Pair a queue display before it can announce | `20261204000004` and `20261204000007`; queue pairing actions in visits module | One-use code, server-hashed token, RLS-protected sessions and service-role-only RPCs; pgTAP assertions in `queue_display_pairing.sql`. |
+| Queue changes refresh a public TV without row data | `20261204000004` and `20261204000005`; `subscribeToQueueDisplayChanges` | Public channel event carries an empty payload; board data is re-read by server action. |
+| Voice is opt-in and calls do not overlap | queue display audio helpers | Voice disabled by default, requires paired status and a user gesture, sequential speech and chime fallback. |
+| Queue display defaults and footer copy persist | `20261204000006_queue_display_defaults.sql` | `queue_display_settings` seed retains the reception instruction and voice-off default. Manager editor is Phase 3. |
+| Queue screen meets mobile first-render and content budgets | `scripts/perf-baseline.mjs`; local production build | Latest 20-run Uganda 4G: queue-ready content p95 10,528 ms and LCP p75 10,408 ms; both fail their 2,000/2,500 ms budgets. Local-only artifact: `artifacts/performance/phase2-queue-ssr-split-final.json`. Gate remains open; see `docs/VERIFICATION.md`. |

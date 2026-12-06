@@ -21,3 +21,13 @@
 - Review and apply migrations `20261107000003_kiosk_audit_registry.sql` and `20261107000004_kiosk_business_day_status.sql` before using the new audit/status RPC paths.
 - Run `npm run check:audit`, `npm run check:architecture`, `npm run check:loading`, `npm test`, and `npx playwright test` after the app server is reachable. `npm run check:data` runs pgTAP against the local Supabase stack and requires Docker plus `supabase start`.
 - Review the attendance gate on Manager, Reception, HR, and Staff accounts in both desktop and mobile widths before treating this phase as complete. This phase has not been committed or pushed.
+
+## Queue display operation: pairing and announcements
+
+1. In **Manager → Devices**, create a **Customer Queue TV Display** and keep its six-digit code private until entered on the TV.
+2. Open `/display/queue` on the TV, choose **Pair display**, and enter the code. The code works once; create a replacement device if a screen has to be paired again.
+3. After pairing, tap **Sound off** once on the TV to enable the browser’s chime and voice announcements. Browsers require this user gesture. Sound remains off until enabled and is only available while the display pairing is valid.
+4. If speech is unavailable or blocked, use the visible blue **Called · Please proceed** panel. The display reports the fallback; the queue continues to work without speech.
+5. Revoke a missing or retired TV in **Manager → Devices**. The paired display revalidates its session on queue/device updates and stops announcing when revoked.
+6. The call screen is the primary direction for customers. Staff should use the Call and Start controls in the staff/manager queue; do not use voice as a substitute for the visible ticket code.
+7. The board uses the operating system font stack so the public screen does not wait for a webfont download. Check a 1366×768, 1080p, and 4K layout after changing shared typography.

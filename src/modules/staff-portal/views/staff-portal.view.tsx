@@ -1,17 +1,26 @@
 'use client';
 
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import React,
+  { useState,
+  useEffect } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   getStaffQueueAction,
   startStaffLineAction,
+  callStaffLineAction,
+  recallStaffLineAction,
+  noShowStaffLineAction,
   finishStaffLineAction,
   undoStaffLineAction,
-  type StaffPortalState,
-  type StaffQueueItem,
 } from '../controllers/staff.actions';
+import type { StaffPortalState, StaffQueueItem } from '../models/staff.repository';
+import { showPrompt } from '@/shared/lib/toast';
 import { setMyAttendanceAction } from '@/modules/day';
 import { subscribeToStaffSkillChanges } from '@/modules/staff-skills';
 import {
@@ -104,7 +113,15 @@ export function StaffPortalView({ initialDisplayName }: StaffPortalViewProps) {
     setActionLoading(true);
     setErrorMessage(null);
 
-    const res = await startStaffLineAction(lineId);
+    let res = await startStaffLineAction(lineId);
+    if (!res.success && res.error?.code === 'OUT_OF_ORDER_REASON_REQUIRED') {
+      const reason = await showPrompt('Why are you starting this ticket ahead of the queue?');
+      if (!reason?.trim()) {
+        setActionLoading(false);
+        return;
+      }
+      res = await startStaffLineAction(lineId, reason.trim());
+    }
     if (!res.success) {
       if (res.error?.code === 'FORBIDDEN') {
         setErrorMessage("You're clocked out. Tap I'm in to start work.");
@@ -122,6 +139,35 @@ export function StaffPortalView({ initialDisplayName }: StaffPortalViewProps) {
       expiresAt: Date.now() + 10000,
     });
     setToastMessage(`Started service for ${ticketCode}`);
+    await loadQueue();
+    setActionLoading(false);
+  }
+
+  async function handleQueueAction(action: 'call' | 'recall' | 'no_show', lineId: string, ticketCode: string) {
+    if (actionLoading) return;
+    const reason = action === 'no_show' ? await showPrompt('Why is this customer being marked as a no-show?') : null;
+    if (action === 'no_show' && !reason?.trim()) return;
+    setActionLoading(true);
+    setErrorMessage(null);
+    let res = action === 'call'
+      ? await callStaffLineAction(lineId)
+      : action === 'recall'
+        ? await recallStaffLineAction(lineId)
+        : await noShowStaffLineAction(lineId, reason!.trim());
+    if (action === 'call' && !res.success && res.error?.code === 'OUT_OF_ORDER_REASON_REQUIRED') {
+      const callReason = await showPrompt('Why are you calling this ticket ahead of the queue?');
+      if (!callReason?.trim()) {
+        setActionLoading(false);
+        return;
+      }
+      res = await callStaffLineAction(lineId, callReason.trim());
+    }
+    if (!res.success) {
+      setErrorMessage(res.error?.message || `Could not ${action.replace('_', ' ')} ticket`);
+      setActionLoading(false);
+      return;
+    }
+    setToastMessage(action === 'call' ? `Called ${ticketCode}` : action === 'recall' ? `Recalled ${ticketCode}` : `Returned ${ticketCode} to the queue`);
     await loadQueue();
     setActionLoading(false);
   }
@@ -364,15 +410,25 @@ export function StaffPortalView({ initialDisplayName }: StaffPortalViewProps) {
                     </div>
                   </div>
 
-                  {/* Start Button */}
-                  <Button
-                    size="lg"
-                    onClick={() => handleStartLine(task.lineId, task.ticketCode)}
-                    disabled={actionLoading || Boolean(nowTask)}
-                    className="h-11 px-5 rounded-xl bg-[#1F4FD8] hover:bg-[#85683F] text-white text-xs font-bold shadow-xs shrink-0 disabled:opacity-50"
-                  >
-                    Start
-                  </Button>
+                  <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                    {task.status === 'ready' ? (
+                      <Button size="lg" onClick={() => handleQueueAction('call', task.lineId, task.ticketCode)} disabled={actionLoading} className="h-11 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs">
+                        {actionLoading ? 'Calling…' : 'Call'}
+                      </Button>
+                    ) : (
+                      <>
+                        <Button size="lg" onClick={() => handleStartLine(task.lineId, task.ticketCode)} disabled={actionLoading || Boolean(nowTask)} className="h-11 px-4 rounded-xl bg-[#1F4FD8] hover:bg-[#85683F] text-white text-xs font-bold shadow-xs disabled:opacity-50">
+                          {actionLoading ? 'Starting…' : 'Start'}
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleQueueAction('recall', task.lineId, task.ticketCode)} disabled={actionLoading} className="h-11 px-3 rounded-xl text-xs font-semibold">
+                          Recall
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleQueueAction('no_show', task.lineId, task.ticketCode)} disabled={actionLoading} className="h-11 px-3 rounded-xl text-xs font-semibold">
+                          No-show
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))}

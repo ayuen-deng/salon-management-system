@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function ReceptionPage() {
   return (
-    <AppShell role="receptionist" userDisplayName="Mary Namubiru" pageTitle="Check-in">
+    <AppShell role="receptionist" userDisplayName="Receptionist" pageTitle="Check-in">
       <Suspense fallback={<div className="p-6 text-sm text-slate-600">Loading check-in desk…</div>}>
         <ReceptionWorkspaceView />
       </Suspense>

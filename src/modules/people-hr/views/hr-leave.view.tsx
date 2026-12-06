@@ -1,8 +1,15 @@
 'use client';
 
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useEffect, useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import React,
+  { useEffect,
+  useState,
+  useMemo } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   Calendar,
@@ -16,7 +23,7 @@ import {
   X,
   FileText,
   Save,
-} from 'lucide-react';
+  } from 'lucide-react';
 import {
   getLeaveRecordsAction,
   recordLeaveAction,
@@ -26,11 +33,8 @@ import {
   saveAnnualLeavePolicyAction,
   getLeaveBalancesAction,
   savePersonLeaveEntitlementAction,
-  type HrLeaveRecord,
-  type HrStaffMember,
-  type HrAnnualLeavePolicy,
-  type HrLeaveBalance,
 } from '../controllers/hr.actions';
+import type { HrLeaveRecord, HrStaffMember, HrAnnualLeavePolicy, HrLeaveBalance } from '../models/hr.repository';
 import { HrExportMenu } from './hr-export-menu';
 
 export function HrLeaveView() {

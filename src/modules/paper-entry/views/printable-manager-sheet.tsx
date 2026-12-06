@@ -19,7 +19,7 @@ export function ManagerDaySheetComponent({
         </div>
         <div className="text-right text-xs">
           <div>Date: ____________________</div>
-          <div>Manager: Joan Tumusiime</div>
+          <div>Manager: ____________________</div>
         </div>
       </div>
 
@@ -34,7 +34,7 @@ export function ManagerDaySheetComponent({
             <span className="col-span-2 text-center">Breaks Logged</span>
             <span className="col-span-2 text-center">Late Status</span>
           </div>
-          {['Grace Atuhaire (Stylist)', 'Sarah Kobusingye (Stylist)', 'Peter Byamukama (Barber)', 'Rose Kyomugisha (Stylist)', 'Mary Namubiru (Reception)', 'David Kato (HR)', 'Joan Tumusiime (Manager)'].map((st, i) => (
+          {['Stylist 1', 'Stylist 2', 'Stylist 3', 'Stylist 4', 'Receptionist', 'HR', '____________________ (Manager)'].map((st, i) => (
             <div key={i} className="grid grid-cols-12 h-[7mm] border-b border-gray-200 last:border-b-0 items-center px-2 text-[8pt]">
               <span className="col-span-4 font-semibold border-r border-gray-200 h-full flex items-center">{st}</span>
               <span className="col-span-2 border-r border-gray-200 h-full flex items-center justify-center">____:____</span>

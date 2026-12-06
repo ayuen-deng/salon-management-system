@@ -1,10 +1,16 @@
 'use client';
 
-import { showToast } from '@/shared/lib/toast';
+import {
+  showToast } from '@/shared/lib/toast';
 
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import React,
+  { useState,
+  useEffect } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   getAppointmentsAction,
@@ -12,8 +18,8 @@ import {
   checkInAppointmentAction,
   getCatalogueAction,
   getStaffListAction,
-  type ManagerAppointmentItem,
 } from '../controllers/manager-nav.actions';
+import type { ManagerAppointmentItem } from '../models/manager-operations.repository';
 import { Calendar, Clock, User, Scissors, CheckCircle, AlertCircle, Plus, X } from 'lucide-react';
 import { formatUgx } from '@/shared/models/money';
 
@@ -167,7 +173,7 @@ export function ManagerAppointmentsView() {
                   <input
                     type="tel"
                     required
-                    placeholder="0771234567"
+                    placeholder="07XX XXX XXX"
                     value={newCustomerPhone}
                     onChange={(e) => setNewCustomerPhone(e.target.value)}
                     className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"

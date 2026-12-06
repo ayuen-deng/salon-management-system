@@ -27,7 +27,8 @@
     "perf:check": "node scripts/perf-baseline.mjs --check",
     "perf:seed": "node scripts/perf-seed.mjs",
     "seed:history": "node scripts/seed-5-weeks-history.mjs",
-    "qa:run": "node scripts/qa-runner.mjs"
+    "qa:run": "node scripts/qa-runner.mjs",
+    "check:qa-safety": "node --test scripts/qa-target-guard.test.mjs scripts/legacy-database-safety.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.6",

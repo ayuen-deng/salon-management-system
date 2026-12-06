@@ -1,5 +1,10 @@
 # Verification & Compliance Log
 
+## Queue FIFO and Call-step amendment (Phase 1, 2026-12-04)
+- Local Docker Supabase only. Migrations `20261204000001_queue_fifo_call_step.sql`, `20261204000002_queue_fifo_completion.sql`, and `20261204000003_queue_fifo_access_and_confirm.sql` add persisted FIFO positions, audience ticket prefixes, call/recall/no-show state, reasoned queue recovery, payment-time wait ranges, and server-only queue RPC access.
+- Regression coverage: `supabase/tests/queue_fifo_call_flow.sql` checks schema, RPC privilege boundaries, transaction triggers, audit categories, settings, and the Call-before-Start guard.
+- Test, performance, architecture, and build results will be appended after the requested local validation runs. No production or hosted staging database was modified by this phase.
+
 ## Kiosk order handoff (Phase 1)
 - `20261106000009_kiosk_expired_visit_status.sql` adds the `expired` visit state for unpaid kiosk orders.
 - `20261106000010_kiosk_orders.sql` adds draft order fields, isolated device sessions/idempotency records, the service-only pairing and order RPCs, a per-day `K` counter, and a one-minute expiry job. The kiosk stores no queue ticket and creates no customer before payment.
@@ -48,8 +53,7 @@ This document maps all implemented files, migrations, database policies, stored 
 - **Row-Level Security Policies**: [`supabase/migrations/20261004000002_rls_policies.sql`](file:///c:/Users/PC/Desktop/salon-system/supabase/migrations/20261004000002_rls_policies.sql)
 - **Business Rule RPCs**: [`supabase/migrations/20261004000003_rpc_functions.sql`](file:///c:/Users/PC/Desktop/salon-system/supabase/migrations/20261004000003_rpc_functions.sql)
 - **Seed Data**: [`supabase/migrations/20261004000004_seed_data.sql`](file:///c:/Users/PC/Desktop/salon-system/supabase/migrations/20261004000004_seed_data.sql)
-- **Auth Seed Script**: [`scripts/seed-demo-auth.mjs`](file:///c:/Users/PC/Desktop/salon-system/scripts/seed-demo-auth.mjs) (`npm run seed:auth`)
-  - Configures 6-digit PINs for all roles (`111111`, `222222`, `333333`, `444444`, `555555`). Refuses execution when `NODE_ENV === 'production'`.
+- **Auth Seed Script**: Retired; `scripts/seed-demo-auth.mjs` and `npm run seed:auth` fail closed. No demo PINs are documented or seeded.
 - **Simplified Prototype Login**:
   - Gated by `NEXT_PUBLIC_DEMO_SIMPLE_LOGIN=true`.
   - Every role authenticates with Username + 6-digit PIN.
@@ -62,12 +66,12 @@ This document maps all implemented files, migrations, database policies, stored 
   - [`src/shared/views/layout/app-shell.tsx`](file:///c:/Users/PC/Desktop/salon-system/src/shared/views/layout/app-shell.tsx): Mobile drawer at 390px phone viewport, dynamic salon branding, and calm demo banner.
   - [`docs/DEPLOYMENT.md`](file:///c:/Users/PC/Desktop/salon-system/docs/DEPLOYMENT.md): Step-by-step Vercel deployment and PWA installation guide.
 - **Phase 2 Seeded Scenarios & Owner Account Rotation**:
-  - [`scripts/demo-scenario.mjs`](file:///c:/Users/PC/Desktop/salon-system/scripts/demo-scenario.mjs): Idempotent scenario runner supporting `morning`, `busy-afternoon`, `end-of-day`, and `reset`. Generates real database records for visits, service stages, attendance, and payments with fictional Ugandan names (Aisha, Faith, Ronald).
+  - Legacy direct-database demo/reset and owner-account rotation scripts are disabled. Use synthetic data through authenticated app workflows.
   - [`demo/momo-statement.csv`](file:///c:/Users/PC/Desktop/salon-system/demo/momo-statement.csv): Realistic Mobile Money statement CSV with amount mismatch and UGX 5,000 extra tip entry for morning reconciliation.
   - [`scripts/owner-account.mjs`](file:///c:/Users/PC/Desktop/salon-system/scripts/owner-account.mjs): Dedicated owner account management (`npm run owner:rotate`, `npm run owner:disable`, `npm run owner:enable`).
 
 - **Phase 3 Catalogue Import & Honest Integrations**:
-  - [`scripts/catalogue-import.mjs`](file:///c:/Users/PC/Desktop/salon-system/scripts/catalogue-import.mjs): CLI catalogue CSV import utility (`npm run catalogue:import -- <csv>`).
+  - The legacy service-role CLI catalogue importer is disabled. Use the authenticated Manager catalogue import page below.
   - [`demo/catalogue-template.csv`](file:///c:/Users/PC/Desktop/salon-system/demo/catalogue-template.csv): Standard template with 10 Mbarara salon services, min/max prices, and expected durations.
   - [`src/app/manager/catalogue/import/page.tsx`](file:///c:/Users/PC/Desktop/salon-system/src/app/manager/catalogue/import/page.tsx): Web UI with drag-and-drop CSV upload, table preview, and one-click import into Supabase.
 - **Phase 5 Owner Revisions (Phase 1 Deliverables)**:
@@ -265,8 +269,49 @@ This document maps all implemented files, migrations, database policies, stored 
 - Read-only manager Playwright login did not reach either the workspace or gate route before the timeout, so desktop/mobile screenshots were not produced. No attendance was changed. The browser test is available at `e2e/attendance-gate-live.spec.ts` and requires credentials that can sign in successfully.
 - No commit or push was made. The phase is awaiting authenticated UI review and role coverage; do not treat the gate as fully verified for all four roles yet.
 
+## Queue FIFO and service call lifecycle (Phase 1, 2026-12-04)
+
+- Local Docker only: `npx supabase migration up` applied migrations `20261204000001_queue_fifo_call_step.sql`, `20261204000002_queue_fifo_completion.sql`, and `20261204000003_queue_fifo_access_and_confirm.sql`. No staging or production migration was run.
+- `npm run check:data`: passed on the local Supabase endpoint (`127.0.0.1:15422`), 10 SQL test files and 71 pgTAP assertions, including `supabase/tests/queue_fifo_call_flow.sql`.
+- `npm run check:architecture`: passed. `npx tsc --noEmit`: passed after moving view-only type imports out of Next.js server-action modules. `npm test`: 45 passed, 1 remote-only integration test skipped.
+- Local route smoke check: `/desk`, `/display/queue`, and `/login` each returned HTTP 200. The Next.js dev server used local Supabase environment values and was stopped after measurement.
+- `npm run perf:check`: passed on the optimized local production build, 20 samples per journey/profile. First-visual p50/p95 in ms: Uganda 4G—kiosk 760/2192, queue display 796/1108, sign-in 604/908; slow-3G—kiosk 2280/2488, queue display 2424/2512, sign-in 2160/2336. Content p95 in ms: 4G—kiosk 265, queue 299, sign-in 2750; slow-3G—kiosk 240, queue 260, sign-in 8845. JavaScript transfer was 202–256 KB. The sign-in content delay under slow-3G remains a follow-up performance concern despite the configured budgets passing. Full optimized results: `artifacts/performance/phase1-queue-local-production.json`.
+- A separate `next dev` diagnostic run failed its kiosk content p95 budget and transferred 0.92–1.10 MB of JavaScript; it is not the release baseline. Details are retained in `artifacts/performance/phase1-queue-local.json`.
+- Safety note: an earlier, pre-fix invocation of `npm test` reached an existing remote-read integration test while `.env.local` pointed at production. It issued one read-only dashboard summary query and made no writes; no records or query results were printed. The test is now skipped unless `SALON_REMOTE_READ_TESTS=1`, and Vitest no longer auto-loads `.env.local`.
+- Phase 1 is ready for review. Do not deploy these migrations until the review gate is complete. No commit or push was made.
+
 ## Attendance status navigation follow-up (2026-11-07)
 
 - Moved `AttendanceProvider` to the persistent root layout so its resolved status survives client-side navigation between workspace pages. It rechecks after login/PIN routes and on a fresh app load; successful gate clock-in refreshes the shared state before returning to the workspace.
 - `npm run lint`, `npx tsc --noEmit`, `npm test` (30/30), architecture/loading checks, and the optimized build passed after this fix.
 - The updated production build is running at `http://localhost:3001`; `/api/health` reports healthy with the database connected. No database or attendance records were changed for this fix.
+
+## Public queue display redesign (Phase 2, 2026-12-04)
+
+- Local Docker only: migrations `20261204000004`–`20261204000007` applied. All 11 local pgTAP files passed (76 assertions) by direct `psql` inside the local Supabase DB container after `npm run check:data` failed with a Supabase CLI connection-terminated error. No hosted database was migrated or used for those writes.
+- `npm run check:architecture`, `npx tsc --noEmit --pretty false`, and `npx vitest run` passed; Vitest: 47 passed, 1 skipped.
+- Browser viewport run on the controller-split local build, before the later shared system-font change, passed at 1366×768, 1920×1080 and 3840×2160: no page overflow, hydration errors, or visible phone-number text. It exercised the local closed state at the first two sizes and the active board at 4K. Screenshots are in `artifacts/phase2-review/`; the final font change still needs browser review.
+- After the final queue refresh/clock changes, 20-run local desktop `perf:check` passed: first visual p50/p95 132/852 ms, content 43/80 ms, JS transfer 212,161 bytes. Raw output: `artifacts/performance/phase2-queue-local-production.json`.
+- The matching 20-run Uganda 4G check passed the configured content budget: first visual p50/p95 2,240/4,040 ms, content 288/625 ms, JS transfer 212,161 bytes. Phase 1 queue first visual was 796/1,108 ms under the same profile. The 4G first-visual tail remains materially slower and is an open performance issue; do not call the Phase 2 performance gate complete.
+- On local Docker Realtime, 20 data-free signal deliveries measured p50/p95 5/9 ms. A 10-event browser follow-up test received all 10 invalidations; event-to-first-refresh-request p50/p95 was 68/919 ms, with 500 ms target missed at p95. This records request-start latency, not the time until the refreshed board pixels are painted.
+- The webfont removal was built and TypeScript/architecture/unit checks passed. During the follow-up, Docker’s `dockerDesktopLinuxEngine` pipe became unavailable. A subsequent benchmark server therefore loaded `.env.local` instead of confirmed local Docker settings and was stopped immediately; that run was invalidated and its artifact removed. The only route visits during it made read-only public queue queries; no app mutations or migrations occurred. **Do not use those results as staging/production verification.**
+- Follow-up remains: reduce the 4G first-visual tail and browser refresh-request p95 to the 500 ms target, then measure event-to-visible-board completion with an active called ticket. The viewport run used the local closed-day state. Manager settings UI is Phase 3. No commit or push was made.
+- Follow-up after the Windows upgrade used local Docker credentials guarded to localhost, rebuilt the production app, and started it at `http://localhost:3100`. The current 20-run Chrome 4G check (`artifacts/performance/phase2-queue-final-check.json`) measured first visual p50/p75/p95 2,208/2,472/2,852 ms, LCP 2,308/2,668/2,880 ms, content 301/447 ms, and JavaScript transfer 206,354 bytes. The queue LCP p75 gate (2,500 ms) failed by 168 ms; content p95 (2,000 ms) passed. Chrome recorded p95 maximum long task 830 ms. No Supabase request or Server Action was observed in the measured window.
+- Added server-side role layouts so the attendance provider is included under `/owner`, `/manager`, `/hr`, `/reception`, `/staff`, and `/attendance-gate`, not the global layout. Architecture, TypeScript, Vitest (47 passed, 1 skipped), and production build passed. The Next route report remains `/display/queue` 180 KB first-load JS and 103 KB shared JS. The 4G LCP miss and the 500 ms realtime browser-refresh target remain open; no commit or push was made.
+- On 2026-12-05, fixed the queue board's ambiguous stylist relationship by naming the assigned-staff foreign key. Added SSR queue data through the existing controllers, split server markup from client realtime/pairing/clock controls, and added an SSR snapshot regression test. Full Vitest passed (48 passed, 1 skipped), architecture/type/lint checks passed, and the optimized build succeeded (queue first-load JS 183 KB).
+- Final `npm run perf:check` against local Docker on Chrome with the Uganda 4G profile, 4× CPU slowdown, and 20 cold loads **failed**: queue-ready content p50/p75/p95 5,135/7,969/10,528 ms; LCP p50/p75/p95 9,224/10,408/12,536 ms. The 2,000 ms content p95 and 2,500 ms LCP p75 budgets remain open. Long-task p95 was 8,765 ms total and 4,472 ms max, indicating main-thread work under this profile. Raw artifact: `artifacts/performance/phase2-queue-ssr-split-final.json`.
+- Local-only health check returned HTTP 200 for `/api/health` and `/display/queue`; the server-rendered board had `data-board-ready="true"`. Local app left running at `http://localhost:3100`. No staging/production DB was contacted, and no commit or push was made.
+
+## QA runner safety repair (2026-12-06)
+
+- Removed the legacy A-to-Z report generator because it embedded staff identities/PINs and marked unexecuted business scenarios as passing.
+- `qa:run` is now a read-only public kiosk/queue smoke check. It requires explicit `APP_ENV`, `TESTDAY_BASE_URL`, `TESTDAY_SUPABASE_URL`, and `TESTDAY_ALLOWED_SUPABASE_REF` values; it refuses production and requires the app's uncached `/api/testday/target` attestation to match before opening a browser.
+- The staging project ref is allowlisted in code. Local runs require both the app and local Supabase to use loopback hosts. No `.env.local` file is loaded by the QA runner.
+- Regression coverage: `npm run check:qa-safety`.
+- The Vercel staging URL and database environment were not exercised during this repair. Do not treat this smoke check as a full test-day or ACID run.
+- The older login, screenshot, demo-auth seed, and owner-account CLI helpers are disabled; they embedded account fixtures or lacked a verified target. The account-management package aliases now fail closed instead of performing direct auth-admin writes.
+- All legacy scripts that read `.env.local` or use the service-role key have been retired, including direct database seed/reset, debug mutation, catalogue import, and PII-reporting helpers. `npm run check:qa-safety` asserts each retired entry point stops before credentials or a database client can be loaded. The only retained direct database seed is `perf:seed`, which requires an explicit localhost scratch-database URL and confirmations.
+- Removed prefilled customer phone data from the reception form and staff names/phone numbers from an unused HR sample view; the sample view now directs users to the authenticated Staff Directory. Regression coverage is in `scripts/legacy-database-safety.test.mjs`.
+- Replaced static owner/manager/receptionist names and mobile-number samples in page fallbacks, printable forms, bootstrap/demo fixtures, and traceability documents with role labels or synthetic identifiers. The seed migration source change affects fresh initialization only; it was not applied to staging or production, and it does not update existing records.
+- The user reports the dedicated staging Supabase project is resumed and healthy (2026-12-06). This is user-provided dashboard evidence, not app connection or migration verification. No hosted writes were made.
+- Historical credentials may remain in Git commit history. Any previously used fixture credentials should be treated as exposed and rotated through the app; this work did not modify hosted accounts or rewrite repository history.

@@ -52,6 +52,19 @@ export function subscribeToKioskBusinessDayChanges(onChange: () => void) {
   return () => { void client.removeChannel(channel); };
 }
 
+/** Public, payload-free invalidation for the paired wall display. */
+export function subscribeToQueueDisplayChanges(onChange: () => void) {
+  const client = getBrowserClient();
+  if (!client) return () => {};
+
+  const channel = client
+    .channel('salon:queue-display', { config: { private: false } })
+    .on('broadcast', { event: 'queue_display_changed' }, () => onChange())
+    .subscribe();
+
+  return () => { void client.removeChannel(channel); };
+}
+
 /** Refresh this view's server-backed data without remounting forms or pending actions. */
 export function useSalonLiveRefresh(
   refresh: () => void,

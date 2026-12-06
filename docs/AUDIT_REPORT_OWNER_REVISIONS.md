@@ -71,7 +71,7 @@
 
 ### 1.6 HR Appoint / Revoke Control
 - **Current State:**
-  - In `owner-settings.view.tsx`, the card displayed text: `"Active HR Administrator: David Kato (+256772000003)"` and a static badge `"HR Active"`.
+  - The earlier owner-settings mock displayed a staff name and phone number. That static personal data has been removed; the card now accepts a generic example label.
   - **There were no buttons** to Revoke access or Appoint / Replace HR.
   - No database RPC or backend logic existed to atomically swap or deactivate HR credentials and invalidate sessions.
 
