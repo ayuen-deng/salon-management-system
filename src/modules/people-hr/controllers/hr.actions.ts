@@ -19,23 +19,6 @@ import type {
 } from '../models/hr.repository';
 import { getCurrentUserAction } from '@/modules/auth';
 
-export type {
-  HrStaffMember,
-  HrOverviewStats,
-  HrPendingRevocationItem,
-  HrPairedDeviceItem,
-  HrAuditChangeItem,
-  HrAttendanceRecord,
-  HrPunctualitySummary,
-  HrLeaveRecord,
-  HrRotaCell,
-  HrWeeklyRota,
-  HrAuditEntry,
-  HrWorkHoursPolicy,
-  HrAnnualLeavePolicy,
-  HrLeaveBalance,
-};
-
 const hrRepo = new HrRepository();
 
 async function getHrActorId(): Promise<string> {

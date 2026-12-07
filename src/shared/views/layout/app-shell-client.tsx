@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AppRole } from '@/shared/models/roles';
 import { ROLE_NAVIGATION } from '@/shared/models/navigation';
-import { Button } from '@/shared/views/ui/button';
 import { AttendancePill } from '@/shared/views/ui/attendance-pill';
 import { useAttendance } from '@/shared/lib/attendance-context';
 import { Loader2 } from 'lucide-react';
@@ -79,6 +78,7 @@ interface AppShellProps {
   role: AppRole;
   userDisplayName?: string;
   pageTitle: string;
+  isDemoMode?: boolean;
 }
 
 export function AppShellClient({
@@ -86,6 +86,7 @@ export function AppShellClient({
   role,
   userDisplayName = 'Operational User',
   pageTitle,
+  isDemoMode = false,
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -109,7 +110,6 @@ export function AppShellClient({
 
   const salonName = process.env.NEXT_PUBLIC_SALON_NAME || 'Mzuri Unisex Salon';
   const branchName = process.env.NEXT_PUBLIC_BRANCH_NAME || 'Mbarara';
-  const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
   const navItems = ROLE_NAVIGATION[role] || [];
   const currentDate = new Date().toLocaleDateString('en-GB', {
@@ -123,12 +123,6 @@ export function AppShellClient({
     hour: '2-digit',
     minute: '2-digit',
   });
-
-  function handleSwitchRole(targetRole: AppRole) {
-    logoutAction().then(() => {
-      router.push(`/login?role=${targetRole}`);
-    });
-  }
 
   // Mobile Bottom Bar items for Owner
   const ownerBottomItems = [
@@ -301,6 +295,7 @@ export function AppShellClient({
                 <div className="text-xs font-medium text-foreground truncate">{signedInName || (role === 'hr' ? 'HR' : role === 'owner' ? 'Owner' : role === 'manager' ? 'Manager' : role === 'receptionist' ? 'Receptionist' : 'Staff')}</div>
                 <div className="text-xs text-muted-foreground capitalize">{role === 'hr' ? 'HR' : role}</div>
               </div>
+              <Link href="/change-pin" className="text-xs text-muted-foreground hover:text-foreground font-normal shrink-0">Change PIN</Link>
               <button
                 onClick={() => logoutAction()}
                 className="text-xs text-muted-foreground hover:text-foreground font-normal shrink-0"
@@ -345,6 +340,7 @@ export function AppShellClient({
 
               <div className="pt-3 border-t border-border">
                 <div className="text-xs font-medium text-foreground">{signedInName || (role === 'hr' ? 'HR' : role === 'owner' ? 'Owner' : role === 'manager' ? 'Manager' : role === 'receptionist' ? 'Receptionist' : 'Staff')}</div>
+                <Link href="/change-pin" onClick={() => setMobileMenuOpen(false)} className="text-xs text-muted-foreground hover:text-foreground mt-1 block">Change PIN</Link>
                 <button
                   onClick={() => logoutAction()}
                   className="text-xs text-muted-foreground hover:text-foreground mt-1 block"
@@ -387,23 +383,17 @@ export function AppShellClient({
                 </div>
               </div>
 
-              {/* ROLE SWITCHER */}
-              <div className="relative group">
-                <Button variant="outline" size="sm" className="font-normal text-xs h-7 px-2.5 border-border">
-                  <span className="hidden sm:inline">Switch role ▾</span>
-                  <span className="sm:hidden">Role ▾</span>
-                </Button>
-                <div className="absolute right-0 mt-1.5 w-48 bg-card border border-border rounded-lg shadow-sm p-1.5 hidden group-hover:block z-50">
-                  <div className="text-xs text-muted-foreground px-2 py-1 font-medium">Switch workspace</div>
-                  {(['owner', 'manager', 'hr', 'receptionist', 'staff'] as AppRole[]).map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => handleSwitchRole(r)}
-                      className="w-full text-left px-2 py-1 rounded text-xs font-normal text-foreground hover:bg-muted capitalize"
-                    >
-                      {r}
-                    </button>
-                  ))}
+              <details className="relative">
+                <summary className="list-none cursor-pointer rounded-md border border-border px-3 min-h-9 inline-flex items-center text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <span className="max-w-36 truncate">{signedInName || (role === 'hr' ? 'HR' : role === 'owner' ? 'Owner' : role === 'manager' ? 'Manager' : role === 'receptionist' ? 'Receptionist' : 'Staff')} · {role === 'hr' ? 'HR' : role}</span>
+                  <span className="ml-2" aria-hidden="true">▾</span>
+                </summary>
+                <div className="absolute right-0 mt-1.5 w-56 bg-card border border-border rounded-lg shadow-md p-1.5 z-50">
+                  <div className="px-2 py-1.5 border-b border-border mb-1">
+                    <div className="text-xs font-medium text-foreground truncate">{signedInName || 'Salon user'}</div>
+                    <div className="text-xs text-muted-foreground">{role === 'hr' ? 'HR' : role}</div>
+                  </div>
+                  <Link href="/change-pin" className="block px-2 py-2 rounded text-xs text-foreground hover:bg-muted">Change PIN</Link>
                   <div className="border-t border-border my-1"></div>
                   <div className="text-xs text-muted-foreground px-2 py-1 font-medium">Paired devices</div>
                   <a
@@ -422,8 +412,12 @@ export function AppShellClient({
                   >
                     Queue screen ↗
                   </a>
+                  <div className="border-t border-border my-1"></div>
+                  <form action={logoutAction}>
+                    <button type="submit" className="w-full text-left px-2 py-2 rounded text-xs font-medium text-foreground hover:bg-muted">Sign out</button>
+                  </form>
                 </div>
-              </div>
+              </details>
             </div>
           </header>
 

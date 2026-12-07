@@ -196,7 +196,7 @@ export function ReceptionAppointmentsView() {
                   <input
                     type="tel"
                     required
-                    placeholder="0771234567"
+                    placeholder="07XX XXX XXX"
                     value={newCustomerPhone}
                     onChange={(e) => setNewCustomerPhone(e.target.value)}
                     className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"

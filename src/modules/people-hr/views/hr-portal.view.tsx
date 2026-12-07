@@ -5,14 +5,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card
 import { Button } from '@/shared/views/ui/button';
 
 export function HrPortalView() {
-  const staffList = [
-    { name: 'Grace Atuhaire', role: 'Staff Stylist', phone: '+256772000005', status: 'Active', hours: '08:00 - 17:00' },
-    { name: 'Sarah Kobusingye', role: 'Staff Stylist', phone: '+256772000006', status: 'Active', hours: '09:00 - 18:00' },
-    { name: 'Peter Byamukama', role: 'Barber', phone: '+256772000007', status: 'Active', hours: '08:00 - 17:00' },
-    { name: 'Rose Kyomugisha', role: 'Wash Assistant', phone: '+256772000008', status: 'Active', hours: '08:00 - 17:00' },
-    { name: 'Mary Namubiru', role: 'Receptionist', phone: '+256772000004', status: 'Active', hours: '07:45 - 19:00' },
-    { name: 'Joan Tumusiime', role: 'Branch Manager', phone: '+256772000002', status: 'Active', hours: '08:00 - 20:00' },
-  ];
+  const staffList: Array<{ name: string; role: string; phone: string; status: string; hours: string }> = [];
 
   return (
     <div className="max-w-7xl mx-auto p-6 space-y-8">
@@ -20,7 +13,7 @@ export function HrPortalView() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b pb-6">
         <div>
           <h1 className="text-3xl font-black text-slate-900">People & HR Management</h1>
-          <p className="text-muted-foreground">David Kato • Scoped People and Access Operations (No Financial Data)</p>
+          <p className="text-muted-foreground">Scoped People and Access Operations (No Financial Data)</p>
         </div>
         <Button size="sm">Add Staff Member</Button>
       </div>
@@ -44,7 +37,9 @@ export function HrPortalView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {staffList.map((s, idx) => (
+                {staffList.length === 0 ? (
+                  <tr><td className="py-8 px-4 text-center text-muted-foreground" colSpan={6}>Staff data is available in the authenticated Staff Directory.</td></tr>
+                ) : staffList.map((s, idx) => (
                   <tr key={idx} className="hover:bg-slate-50/50">
                     <td className="py-3 px-4 font-semibold text-slate-900">{s.name}</td>
                     <td className="py-3 px-4 text-slate-600">{s.role}</td>

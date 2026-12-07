@@ -7,10 +7,13 @@ import { Button } from '@/shared/views/ui/button';
 import {
   getQueueBoardAction,
   reassignLineAction,
+  callQueueLineAction,
   startOutOfOrderAction,
   removeStartedLineAction,
   markStylistUnavailableAction,
+  restoreQueuePositionAction,
 } from '../controllers/manager-nav.actions';
+import { showPrompt, showToast } from '@/shared/lib/toast';
 import { QueueBoardData, QueueLineCard, StylistColumn } from '../models/manager-operations.repository';
 import {
   Users,
@@ -27,7 +30,7 @@ import {
 } from 'lucide-react';
 
 export function ManagerQueueControlView() {
-  const [board, setBoard] = useState<QueueBoardData>({ pool_lines: [], stylists: [] });
+  const [board, setBoard] = useState<QueueBoardData>({ pool_lines: [], stylists: [], recovery_visits: [] });
   const [loading, setLoading] = useState(true);
   const [selectedLine, setSelectedLine] = useState<QueueLineCard | null>(null);
   const [modalAction, setModalAction] = useState<'reassign' | 'start' | 'remove' | 'unavailable' | null>(null);
@@ -48,6 +51,36 @@ export function ManagerQueueControlView() {
     setLoading(false);
   }
   useSalonLiveRefresh(() => { void loadBoard(); }, true, ['app_user', 'attendance', 'visit_service', 'service_variant', 'visit', 'customer']);
+
+  async function handleRestorePosition(visitId: string, ticketCode: string) {
+    if (submitting) return;
+    const reason = await showPrompt(`Why restore ${ticketCode} to its original queue position?`);
+    if (!reason?.trim()) return;
+    setSubmitting(true);
+    const result = await restoreQueuePositionAction(visitId, reason.trim());
+    setSubmitting(false);
+    if (!result.success) {
+      showToast(result.error || 'Could not restore queue position.', 'error');
+      return;
+    }
+    showToast(`${ticketCode} restored to its original queue position.`, 'success');
+    await loadBoard();
+  }
+
+  async function handleCallLine(line: QueueLineCard) {
+    if (submitting) return;
+    const reason = await showPrompt(`Reason for calling ${line.ticket_code}?`);
+    if (!reason?.trim()) return;
+    setSubmitting(true);
+    const result = await callQueueLineAction(line.line_id, reason.trim());
+    setSubmitting(false);
+    if (!result.success) {
+      showToast(result.error || 'Could not call ticket.', 'error');
+      return;
+    }
+    showToast(`${line.ticket_code} called.`, 'success');
+    await loadBoard();
+  }
 
 
   async function handleConfirmAction() {
@@ -85,6 +118,25 @@ export function ManagerQueueControlView() {
           Refresh Board
         </Button>
       </div>
+
+      {board.recovery_visits.length > 0 && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+          <div>
+            <h3 className="text-sm font-bold text-amber-950">Skipped tickets needing review</h3>
+            <p className="text-xs text-amber-800">A manager can restore a ticket’s original place with an audited reason.</p>
+          </div>
+          <div className="space-y-2">
+            {board.recovery_visits.map((visit) => (
+              <div key={visit.id} className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-3 py-2">
+                <div className="text-xs text-slate-800"><strong>{visit.ticket_code}</strong> · {visit.customer_name} · current #{visit.queue_seq}, original #{visit.original_queue_seq}</div>
+                <Button size="sm" variant="outline" disabled={submitting} onClick={() => void handleRestorePosition(visit.id, visit.ticket_code)}>
+                  Restore original place
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Columns Grid: Left Pool (Waiting Lounge) + Right Stylist Lanes */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
@@ -238,19 +290,26 @@ export function ManagerQueueControlView() {
                       <span className="text-xs font-semibold text-slate-700">{line.customer_name}</span>
                     </div>
                     <div className="text-xs text-slate-600">{line.service_name}</div>
+                    {line.status === 'called' && <div className="text-[10px] font-bold text-amber-800">Called · please proceed</div>}
                     <div className="flex justify-end gap-1.5 pt-1 border-t border-slate-100">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-[10px] h-6 px-2"
-                        onClick={() => {
-                          setSelectedLine(line);
-                          setTargetStylistId(col.stylist_id);
-                          setModalAction('start');
-                        }}
-                      >
-                        Start Out of Order
-                      </Button>
+                      {line.status === 'ready' ? (
+                        <Button size="sm" variant="outline" className="text-[10px] h-6 px-2" disabled={submitting} onClick={() => void handleCallLine(line)}>
+                          Call
+                        </Button>
+                      ) : line.status === 'called' ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-[10px] h-6 px-2"
+                          onClick={() => {
+                            setSelectedLine(line);
+                            setTargetStylistId(col.stylist_id);
+                            setModalAction('start');
+                          }}
+                        >
+                          Start Called Ticket
+                        </Button>
+                      ) : null}
                       <Button
                         size="sm"
                         variant="ghost"

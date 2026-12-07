@@ -4,6 +4,7 @@ import path from 'node:path';
 
 const BASE_URL = process.env.PERF_BASE_URL || process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000';
 const RUNS = Number.parseInt(process.env.PERF_RUNS || '20', 10);
+const READY_TIMEOUT_MS = Number.parseInt(process.env.PERF_READY_TIMEOUT_MS || '30000', 10);
 const OUTPUT = path.resolve(process.env.PERF_OUTPUT || 'artifacts/performance/baseline.json');
 const ALL_PROFILES = [
   { name: 'uganda-4g', latency: 175, download: 625_000, upload: 125_000, cpu: 4, viewport: { width: 390, height: 844 } },
@@ -18,6 +19,9 @@ const PERFORMANCE_BUDGETS = {
   'customer-kiosk-shell': {
     'uganda-4g': { contentMsP95: 2000 },
     'slow-3g': { contentMsP95: 2000 },
+  },
+  'queue-screen-first-load': {
+    'uganda-4g': { lcpMsP75: 2500, contentMsP95: 2000 },
   },
 };
 const DEFAULT_JOURNEYS = [
@@ -41,6 +45,9 @@ function readJourneys() {
   if (journeys.some((journey) => Boolean(journey.revisitSelector) !== Boolean(journey.revisitContentSelector))) {
     throw new Error('Journeys with revisitSelector must also provide revisitContentSelector to verify the revisited content.');
   }
+  if (journeys.some((journey) => journey.readySelector && typeof journey.readySelector !== 'string')) {
+    throw new Error('Journey readySelector must be a CSS selector string.');
+  }
   return journeys;
 }
 
@@ -50,10 +57,10 @@ function percentile(values, fraction) {
 }
 
 function summarize(samples) {
-  const metrics = ['firstVisualMs', 'lcpMs', 'documentResponseEndMs', 'cssResponseEndMs', 'cssTransferBytes', 'fontResponseEndMs', 'fontTransferBytes', 'scriptResponseEndMs', 'scriptResourceCount', 'skeletonMs', 'contentMs', 'revisitMs', 'requestCount', 'supabaseCallCount', 'serverActionCount', 'serverActionMs', 'transferBytes', 'jsTransferBytes', 'longTaskCount'];
+  const metrics = ['firstVisualMs', 'lcpMs', 'documentResponseEndMs', 'documentResponseStartMs', 'domInteractiveMs', 'cssResponseEndMs', 'cssTransferBytes', 'fontResponseEndMs', 'fontTransferBytes', 'scriptResponseEndMs', 'scriptResourceCount', 'skeletonMs', 'contentMs', 'revisitMs', 'requestCount', 'supabaseCallCount', 'serverActionCount', 'serverActionMs', 'transferBytes', 'jsTransferBytes', 'longTaskCount', 'longTaskTotalMs', 'longTaskMaxMs'];
   return Object.fromEntries(metrics.map((metric) => {
     const values = samples.map((sample) => sample[metric]).filter(Number.isFinite);
-    return [metric, { p50: percentile(values, 0.5), p95: percentile(values, 0.95) }];
+    return [metric, { p50: percentile(values, 0.5), p75: percentile(values, 0.75), p95: percentile(values, 0.95) }];
   }));
 }
 
@@ -79,6 +86,9 @@ async function measure(browser, profile, journey, run, checkOnly) {
   const scriptRequestIds = new Set();
   const serverActionStartedAt = new WeakMap();
   const serverActionDurations = [];
+  const serverActionStatuses = [];
+  const serverActionOutcomes = [];
+  let pageErrorCount = 0;
   let transferBytes = 0;
   let jsTransferBytes = 0;
   session.on('Network.responseReceived', (event) => {
@@ -97,11 +107,22 @@ async function measure(browser, profile, journey, run, checkOnly) {
     const startedAt = serverActionStartedAt.get(request);
     if (startedAt !== undefined) serverActionDurations.push(Date.now() - startedAt);
   });
-  await page.addInitScript(() => {
+  page.on('response', async (response) => {
+    if (response.request().method() === 'POST' && response.request().headers()['next-action']) {
+      serverActionStatuses.push(response.status());
+      const body = await response.text().catch(() => '');
+      const code = body.match(/"code"\s*:\s*"([A-Z_]+)"/)?.[1] ?? null;
+      serverActionOutcomes.push({ successFalse: /"success"\s*:\s*false/.test(body), errorCode: code });
+    }
+  });
+  page.on('pageerror', () => { pageErrorCount += 1; });
+  await page.addInitScript((readySelector) => {
     const startedAt = performance.now();
     window.__perfLongTasks = [];
+    window.__perfLongFrames = [];
     window.__perfSkeletonAt = null;
     window.__perfContentAt = null;
+    window.__perfReadyAt = null;
     window.__perfLcp = null;
     const scan = () => {
       const main = document.querySelector('main, [role="main"]') || document.body;
@@ -117,12 +138,25 @@ async function measure(browser, profile, journey, run, checkOnly) {
       if (skeleton && window.__perfSkeletonAt === null) window.__perfSkeletonAt = performance.now() - startedAt;
       const text = (main?.innerText || '').trim();
       if (!skeleton && text.length >= 60 && window.__perfContentAt === null) window.__perfContentAt = performance.now() - startedAt;
+      if (window.__perfReadyAt === null && document.querySelector(window.__perfReadySelector)) window.__perfReadyAt = performance.now() - startedAt;
     };
+    window.__perfReadySelector = readySelector || null;
     new MutationObserver(scan).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
     document.addEventListener('DOMContentLoaded', scan, { once: true });
     try {
       new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) window.__perfLongTasks.push(entry.duration);
+        for (const entry of list.getEntries()) {
+          window.__perfLongTasks.push({
+            duration: entry.duration,
+            startTime: entry.startTime,
+            attribution: (entry.attribution || []).map((item) => ({
+              containerType: item.containerType,
+              containerName: item.containerName,
+              containerSrc: item.containerSrc,
+              containerId: item.containerId,
+            })),
+          });
+        }
       }).observe({ type: 'longtask', buffered: true });
     } catch { /* Long Task API is not available in every browser build. */ }
     try {
@@ -130,7 +164,24 @@ async function measure(browser, profile, journey, run, checkOnly) {
         for (const entry of list.getEntries()) window.__perfLcp = entry.startTime;
       }).observe({ type: 'largest-contentful-paint', buffered: true });
     } catch { /* LCP is unavailable in some browser builds. */ }
-  });
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          window.__perfLongFrames.push({
+            duration: entry.duration,
+            startTime: entry.startTime,
+            scripts: (entry.scripts || []).map((script) => ({
+              invokerType: script.invokerType,
+              invoker: script.invoker,
+              sourceURL: script.sourceURL,
+              sourceFunctionName: script.sourceFunctionName,
+              duration: script.duration,
+            })),
+          });
+        }
+      }).observe({ type: 'long-animation-frame', buffered: true });
+    } catch { /* Long Animation Frame attribution is not available in every browser build. */ }
+  }, journey.readySelector || null);
 
   const sample = { profile: profile.name, journey: journey.name, run };
   const navigate = async () => {
@@ -144,13 +195,17 @@ async function measure(browser, profile, journey, run, checkOnly) {
     await page.waitForLoadState('domcontentloaded', { timeout: 60_000 });
     await page.waitForLoadState('load', { timeout: 60_000 }).catch(() => {});
     await page.locator('body').waitFor({ state: 'visible', timeout: 60_000 });
-    await page.waitForFunction(() => window.__perfContentAt !== null, { timeout: 30_000 }).catch(() => {});
+    const readinessPromise = page.waitForFunction((readySelector) => readySelector ? window.__perfReadyAt !== null : window.__perfContentAt !== null, journey.readySelector || null, { timeout: READY_TIMEOUT_MS });
+    let readinessTimedOut = false;
+    try { await readinessPromise; } catch {
+      if (journey.readySelector) readinessTimedOut = true;
+    }
     await page.waitForTimeout(25);
     if (actionResponsePromise) {
       const actionResponse = await actionResponsePromise;
       if (actionResponse) await actionResponse.finished();
     }
-    const browserMetrics = await page.evaluate(() => {
+    const browserMetrics = await page.evaluate((readySelector) => {
       const navigation = performance.getEntriesByType('navigation')[0];
       const paints = performance.getEntriesByType('paint');
       const resources = performance.getEntriesByType('resource');
@@ -163,6 +218,8 @@ async function measure(browser, profile, journey, run, checkOnly) {
         firstVisualMs: fcp ?? navigation?.domContentLoadedEventEnd ?? null,
         lcpMs: window.__perfLcp,
         documentResponseEndMs: navigation?.responseEnd ?? null,
+        documentResponseStartMs: navigation?.responseStart ?? null,
+        domInteractiveMs: navigation?.domInteractive ?? null,
         cssResponseEndMs: latestResponseEnd(css),
         cssTransferBytes: css.reduce((total, entry) => total + entry.transferSize, 0),
         fontResponseEndMs: latestResponseEnd(fonts),
@@ -170,10 +227,16 @@ async function measure(browser, profile, journey, run, checkOnly) {
         scriptResponseEndMs: latestResponseEnd(scripts),
         scriptResourceCount: scripts.length,
         skeletonMs: window.__perfSkeletonAt,
-        contentMs: window.__perfContentAt,
+        contentMs: readySelector ? window.__perfReadyAt : window.__perfContentAt,
+        readySelectorPresent: readySelector ? Boolean(document.querySelector(readySelector)) : null,
+        readyAttribute: readySelector ? document.querySelector('[data-board-ready]')?.getAttribute('data-board-ready') ?? null : null,
         longTaskCount: window.__perfLongTasks?.length ?? 0,
+        longTaskTotalMs: window.__perfLongTasks?.reduce((total, task) => total + task.duration, 0) ?? 0,
+        longTaskMaxMs: window.__perfLongTasks?.length ? Math.max(...window.__perfLongTasks.map((task) => task.duration)) : 0,
+        longTaskDetails: window.__perfLongTasks ?? [],
+        longFrameDetails: window.__perfLongFrames ?? [],
       };
-    });
+    }, journey.readySelector || null);
     return {
       ...browserMetrics,
       transferBytes: transferBytes - bytesBefore,
@@ -181,6 +244,10 @@ async function measure(browser, profile, journey, run, checkOnly) {
       serverTiming: response.headers()['server-timing'] || null,
       serverActionCount: serverActionDurations.length,
       serverActionMs: serverActionDurations.length ? Math.max(...serverActionDurations) : null,
+      serverActionStatuses,
+      serverActionOutcomes,
+      pageErrorCount,
+      readinessTimedOut,
     };
   };
 
@@ -189,18 +256,26 @@ async function measure(browser, profile, journey, run, checkOnly) {
     throw new Error(`Protected journey did not stay on ${journey.path}; check the supplied review session.`);
   }
   sample.firstVisualMs = first.firstVisualMs;
-  for (const metric of ['lcpMs', 'documentResponseEndMs', 'cssResponseEndMs', 'cssTransferBytes', 'fontResponseEndMs', 'fontTransferBytes', 'scriptResponseEndMs', 'scriptResourceCount']) {
+  for (const metric of ['lcpMs', 'documentResponseEndMs', 'documentResponseStartMs', 'domInteractiveMs', 'cssResponseEndMs', 'cssTransferBytes', 'fontResponseEndMs', 'fontTransferBytes', 'scriptResponseEndMs', 'scriptResourceCount', 'longTaskTotalMs', 'longTaskMaxMs']) {
     sample[metric] = first[metric];
   }
   sample.skeletonMs = first.skeletonMs;
   sample.contentMs = first.contentMs;
+  sample.readySelectorPresent = first.readySelectorPresent;
+  sample.readyAttribute = first.readyAttribute;
   sample.jsTransferBytes = first.jsTransferBytes;
   sample.longTaskCount = first.longTaskCount;
+  sample.longTaskDetails = first.longTaskDetails;
+  sample.longFrameDetails = first.longFrameDetails;
   sample.serverTiming = first.serverTiming;
   sample.requestCount = requests.size;
   sample.supabaseCallCount = supabaseRequests.size;
   sample.serverActionCount = first.serverActionCount;
   sample.serverActionMs = first.serverActionMs;
+  sample.serverActionStatuses = first.serverActionStatuses;
+  sample.serverActionOutcomes = first.serverActionOutcomes;
+  sample.pageErrorCount = first.pageErrorCount;
+  sample.readinessTimedOut = first.readinessTimedOut;
   sample.transferBytes = first.transferBytes;
 
   if (journey.revisitSelector) {

@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { OwnerDashboardRepository } from './owner-dashboard.repository';
 
-describe('OwnerDashboardRepository (Live Remote DB Integration)', () => {
+// This integration test reads salon data and must never run as part of the
+// default local suite: .env.local may point at a hosted project. Opt in only
+// when an isolated non-production database is explicitly configured.
+describe.skipIf(process.env.SALON_REMOTE_READ_TESTS !== '1')('OwnerDashboardRepository (isolated remote read integration)', () => {
   const repo = new OwnerDashboardRepository();
 
   it('queries live owner summary data from remote Supabase', async () => {

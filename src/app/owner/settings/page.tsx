@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function SettingsPage() {
   return (
-    <AppShell role="owner" userDisplayName="Godfrey Mugisha" pageTitle="Settings">
+    <AppShell role="owner" userDisplayName="Owner" pageTitle="Settings">
       <OwnerSettingsView />
     </AppShell>
   );

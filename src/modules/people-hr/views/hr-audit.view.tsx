@@ -1,12 +1,21 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
 import Link from 'next/link';
 import { Card } from '@/shared/views/ui/card';
 import { DetailModal } from '@/shared/views/ui/detail-modal';
-import { ShieldAlert, Search, Filter, Key, Users, Clock, ArrowUpRight } from 'lucide-react';
-import { getPeopleAuditLogsAction, type HrAuditEntry } from '../controllers/hr.actions';
+import { ShieldAlert,
+  Search,
+  Filter,
+  Key,
+  Users,
+  Clock,
+  ArrowUpRight } from 'lucide-react';
+import { getPeopleAuditLogsAction,
+} from '../controllers/hr.actions';
+import type { HrAuditEntry } from '../models/hr.repository';
 import { HrExportMenu } from './hr-export-menu';
 
 const ACTION_LABELS: Record<string, string> = {

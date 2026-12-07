@@ -25,7 +25,7 @@ declare
 begin
   -- Organization & Location
   insert into organization (id, name)
-  values (v_org_id, 'Kembabazi Unisex Salon Mbarara')
+  values (v_org_id, 'Mzuri Unisex Salon')
   on conflict (id) do nothing;
 
   insert into location (id, organization_id, name, timezone, opening_hours)
@@ -35,14 +35,14 @@ begin
   -- Staff and Management Profiles
   insert into app_user (id, organization_id, location_id, full_name, display_name, phone, role)
   values
-    (v_owner_id, v_org_id, v_loc_id, 'Godfrey Mugisha', 'Owner', '+256772000001', 'owner'),
-    (v_manager_id, v_org_id, v_loc_id, 'Joan Tumusiime', 'Joan (Manager)', '+256772000002', 'manager'),
-    (v_hr_id, v_org_id, v_loc_id, 'David Kato', 'David (HR)', '+256772000003', 'hr'),
-    (v_reception_id, v_org_id, v_loc_id, 'Mary Namubiru', 'Mary (Reception)', '+256772000004', 'receptionist'),
-    (v_grace_id, v_org_id, v_loc_id, 'Grace Atuhaire', 'Grace', '+256772000005', 'staff'),
-    (v_sarah_id, v_org_id, v_loc_id, 'Sarah Kobusingye', 'Sarah', '+256772000006', 'staff'),
-    (v_peter_id, v_org_id, v_loc_id, 'Peter Byamukama', 'Peter (Barber)', '+256772000007', 'staff'),
-    (v_rose_id, v_org_id, v_loc_id, 'Rose Kyomugisha', 'Rose (Wash)', '+256772000008', 'staff')
+    (v_owner_id, v_org_id, v_loc_id, 'Demo Owner', 'Owner', 'TEST-OWNER-0001', 'owner'),
+    (v_manager_id, v_org_id, v_loc_id, 'Demo Manager', 'Manager', 'TEST-MANAGER-0002', 'manager'),
+    (v_hr_id, v_org_id, v_loc_id, 'Demo HR', 'HR', 'TEST-HR-0003', 'hr'),
+    (v_reception_id, v_org_id, v_loc_id, 'Demo Receptionist', 'Receptionist', 'TEST-RECEPTION-0004', 'receptionist'),
+    (v_grace_id, v_org_id, v_loc_id, 'Demo Stylist 1', 'Stylist 1', 'TEST-STAFF-0005', 'staff'),
+    (v_sarah_id, v_org_id, v_loc_id, 'Demo Stylist 2', 'Stylist 2', 'TEST-STAFF-0006', 'staff'),
+    (v_peter_id, v_org_id, v_loc_id, 'Demo Stylist 3', 'Stylist 3', 'TEST-STAFF-0007', 'staff'),
+    (v_rose_id, v_org_id, v_loc_id, 'Demo Stylist 4', 'Stylist 4', 'TEST-STAFF-0008', 'staff')
   on conflict (id) do nothing;
 
   -- Services

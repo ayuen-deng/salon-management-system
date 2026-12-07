@@ -1,9 +1,15 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
-import { getStaffQueueAction, type StaffTargetInfo } from '../controllers/staff.actions';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
+import { getStaffQueueAction,
+} from '../controllers/staff.actions';
+import type { StaffTargetInfo } from '../models/staff.repository';
 import { Award, Target, TrendingUp, Calendar, CheckCircle2 } from 'lucide-react';
 
 export function StaffTargetView() {

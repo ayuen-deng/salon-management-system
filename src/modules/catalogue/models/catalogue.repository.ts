@@ -70,6 +70,10 @@ export interface CatalogueStaffOption {
   role?: string;
 }
 
+// Public aliases retained for existing reception and kiosk consumers.
+export type ServiceItem = CatalogueServiceItem;
+export type ServiceVariant = CatalogueVariantItem;
+
 export class SharedCatalogueRepository {
   async getCatalogue(options: { kioskOnly?: boolean } = {}): Promise<Result<{ services: CatalogueServiceItem[]; staff: CatalogueStaffOption[] }>> {
     try {

@@ -1,8 +1,15 @@
 'use client';
 
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useEffect, useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import React,
+  { useEffect,
+  useState,
+  useMemo } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   Edit2,
@@ -10,18 +17,15 @@ import {
   CheckCircle2,
   X,
   Search,
-} from 'lucide-react';
+  } from 'lucide-react';
 import {
   getAttendanceRecordsAction,
   correctAttendanceAction,
-  type HrAttendanceRecord,
-  type HrPunctualitySummary,
-  type HrWorkHoursPolicy,
-  type HrLeaveBalance,
   getWorkHoursPolicyAction,
   getLeaveBalancesAction,
   saveWorkHoursPolicyAction,
 } from '../controllers/hr.actions';
+import type { HrAttendanceRecord, HrPunctualitySummary, HrWorkHoursPolicy, HrLeaveBalance } from '../models/hr.repository';
 import { HrExportMenu } from './hr-export-menu';
 
 export function HrAttendanceView() {

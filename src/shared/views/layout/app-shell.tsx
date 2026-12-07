@@ -16,6 +16,7 @@ export async function AppShell({ children, role, userDisplayName, pageTitle }: A
       role={role}
       userDisplayName={session?.displayName || session?.fullName || userDisplayName}
       pageTitle={pageTitle}
+      isDemoMode={process.env.APP_ENV === 'local' && process.env.NEXT_PUBLIC_DEMO_MODE === 'true'}
     >
       {children}
     </AppShellClient>

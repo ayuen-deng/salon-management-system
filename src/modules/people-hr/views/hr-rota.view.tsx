@@ -1,8 +1,15 @@
 'use client';
 
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useEffect, useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import React,
+  { useEffect,
+  useState,
+  useMemo } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   Calendar,
@@ -15,14 +22,13 @@ import {
   Users,
   Edit2,
   CalendarCheck,
-} from 'lucide-react';
+  } from 'lucide-react';
 import {
   getWeeklyRotaAction,
   saveRotaEntryAction,
   copyLastWeekRotaAction,
-  type HrWeeklyRota,
-  type HrRotaCell,
 } from '../controllers/hr.actions';
+import type { HrWeeklyRota, HrRotaCell } from '../models/hr.repository';
 import { HrExportMenu } from './hr-export-menu';
 
 const WEEKDAYS = [

@@ -1,14 +1,20 @@
 'use client';
 
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import React,
+  { useState,
+  useEffect } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import { StatCard } from '@/shared/views/ui/stat-card';
 import {
   getManagerReportsAction,
-  type ManagerReportsData,
 } from '../controllers/manager-nav.actions';
+import type { ManagerReportsData } from '../models/manager-operations.repository';
 import { formatUgx } from '@/shared/models/money';
 import { BarChart3, TrendingUp, DollarSign, Users, Calendar, Download } from 'lucide-react';
 

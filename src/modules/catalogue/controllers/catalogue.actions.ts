@@ -2,6 +2,8 @@
 
 import {
   SharedCatalogueRepository,
+} from '../models/catalogue.repository';
+import type {
   CatalogueServiceItem,
   CatalogueVariantItem,
   CataloguePriceHistoryItem,
@@ -12,31 +14,19 @@ import { getAuthUser } from '@/modules/auth';
 
 const catalogueRepo = new SharedCatalogueRepository();
 
-export type {
-  CatalogueServiceItem,
-  CatalogueVariantItem,
-  CataloguePriceHistoryItem,
-  CatalogueChangeItem,
-  CatalogueStaffOption,
-};
-
-// Aliases for compatibility with legacy consumers (reception, desk tablet)
-export type ServiceItem = CatalogueServiceItem;
-export type ServiceVariant = CatalogueVariantItem;
-
 export async function getCatalogueAction() {
   const res = await catalogueRepo.getCatalogue();
   if (!res.success) return { success: false, error: res.error.message, data: { services: [], staff: [] } };
   return { success: true, data: res.data };
 }
 
-export async function fetchCatalogueAction(): Promise<{ success: boolean; data: ServiceItem[] }> {
+export async function fetchCatalogueAction(): Promise<{ success: boolean; data: CatalogueServiceItem[] }> {
   const res = await catalogueRepo.getCatalogue();
   if (!res.success) return { success: false, data: [] };
   return { success: true, data: res.data.services };
 }
 
-export async function fetchKioskCatalogueAction(): Promise<{ success: boolean; data: ServiceItem[] }> {
+export async function fetchKioskCatalogueAction(): Promise<{ success: boolean; data: CatalogueServiceItem[] }> {
   const res = await catalogueRepo.getCatalogue({ kioskOnly: true });
   if (!res.success) return { success: false, data: [] };
   return { success: true, data: res.data.services };

@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function PaperFormsPage() {
   return (
-    <AppShell role="manager" userDisplayName="Joan (Manager)" pageTitle="Paper forms">
+    <AppShell role="manager" userDisplayName="Manager" pageTitle="Paper forms">
       <SharedPaperFormsView role="manager" />
     </AppShell>
   );

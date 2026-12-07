@@ -1,17 +1,23 @@
 'use client';
 
-import { showToast } from '@/shared/lib/toast';
+import {
+  showToast } from '@/shared/lib/toast';
 
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import React,
+  { useState,
+  useEffect } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   getTabletDraftAction,
   pushTabletCategoryAction,
   revokeTabletDeviceAction,
-  TabletDraftSession,
 } from '../controllers/reception.actions';
+import type { TabletDraftSession } from '../models/reception.repository';
 import { getCatalogueAction, CatalogueServiceItem } from '@/modules/catalogue';
 import {
   Tablet,
@@ -36,7 +42,7 @@ export function ReceptionCustomerTabletView() {
     id: '61992ced-5cca-4077-b1e4-6466bf25f044',
     name: 'Reception Desk Tablet (Galaxy Tab A)',
     pairedAt: 'Today at 08:30 AM',
-    pairedBy: 'Joan Tumusiime (Manager)',
+    pairedBy: 'Manager',
     status: 'online',
   };
 

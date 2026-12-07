@@ -1,11 +1,17 @@
 'use client';
 
-import { showPrompt } from '@/shared/lib/toast';
+import {
+  showPrompt } from '@/shared/lib/toast';
 
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useEffect, useState } from 'react';
+import React,
+  { useEffect,
+  useState } from 'react';
 import Link from 'next/link';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import { DetailModal } from '@/shared/views/ui/detail-modal';
 import { AttendanceStatusChip } from '@/shared/views/ui/attendance-status-chip';
@@ -21,15 +27,15 @@ import {
   CheckCircle2,
   Calendar,
   Sparkles,
-} from 'lucide-react';
+  } from 'lucide-react';
 import {
   getHrOverviewStatsAction,
   getLeaveRecordsAction,
   decideLeaveRequestAction,
   getPendingManagerRevocationsAction,
   decideManagerRevocationAction,
-  type HrOverviewStats,
 } from '../controllers/hr.actions';
+import type { HrOverviewStats } from '../models/hr.repository';
 
 export function HrOverviewView() {
   const [stats, setStats] = useState<HrOverviewStats | null>(null);

@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function ReceptionVisitsPage() {
   return (
-    <AppShell role="receptionist" userDisplayName="Mary Namubiru" pageTitle="Visits">
+    <AppShell role="receptionist" userDisplayName="Receptionist" pageTitle="Visits">
       <ReceptionVisitsView />
     </AppShell>
   );

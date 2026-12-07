@@ -5,9 +5,9 @@ const trustedHeaders = () => new Headers({
   'x-mzuri-session-verified': '1',
   'x-mzuri-user-id': 'c0000000-0000-0000-0000-000000000004',
   'x-mzuri-user-role': 'receptionist',
-  'x-mzuri-user-email': 'daisy%40mzuri.invalid',
-  'x-mzuri-user-full-name': 'Daisy%20Ahumuza',
-  'x-mzuri-user-display-name': 'Daisy%20Ahumuza',
+  'x-mzuri-user-email': 'receptionist%40example.invalid',
+  'x-mzuri-user-full-name': 'Test%20Receptionist',
+  'x-mzuri-user-display-name': 'Test%20Receptionist',
   'x-mzuri-must-change-pin': '0',
 });
 
@@ -16,9 +16,9 @@ describe('middleware user context', () => {
     expect(parseMiddlewareUserContext(trustedHeaders())).toEqual({
       id: 'c0000000-0000-0000-0000-000000000004',
       role: 'receptionist',
-      email: 'daisy@mzuri.invalid',
-      fullName: 'Daisy Ahumuza',
-      displayName: 'Daisy Ahumuza',
+      email: 'receptionist@example.invalid',
+      fullName: 'Test Receptionist',
+      displayName: 'Test Receptionist',
       mustChangePin: false,
     });
   });

@@ -1,8 +1,15 @@
 'use client';
 
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useEffect, useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import React,
+  { useEffect,
+  useState,
+  useMemo } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   Users,
@@ -23,7 +30,7 @@ import {
   CheckSquare,
   Square,
   KeyRound,
-} from 'lucide-react';
+  } from 'lucide-react';
 import {
   getStaffDirectoryAction,
   createAccountAction,
@@ -31,8 +38,8 @@ import {
   changeRoleAction,
   toggleAccountStatusAction,
   saveChecklistAction,
-  type HrStaffMember,
 } from '../controllers/hr.actions';
+import type { HrStaffMember } from '../models/hr.repository';
 import { AppRole } from '@/shared/models/roles';
 import { formatUgPhoneDisplay } from '@/shared/models/phone';
 import { StaffSkillsEditor } from '@/shared/views/ui/staff-skills-editor';

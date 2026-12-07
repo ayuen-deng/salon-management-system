@@ -1,10 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import { showPrompt, showToast } from '@/shared/lib/toast';
-import { getKioskOrdersPageAction, cancelKioskOrderAction, type ReceptionKioskOrderListItem } from '../controllers/reception.actions';
+import { showPrompt,
+  showToast } from '@/shared/lib/toast';
+import { getKioskOrdersPageAction,
+  cancelKioskOrderAction,
+} from '../controllers/reception.actions';
+import type { ReceptionKioskOrderListItem } from '../models/reception.repository';
 import { formatUGX } from '@/shared/models/money';
 import { Button } from '@/shared/views/ui/button';
 import { Search, Loader2 } from 'lucide-react';

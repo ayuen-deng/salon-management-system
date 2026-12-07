@@ -1,17 +1,22 @@
 'use client';
 
-import { showToast } from '@/shared/lib/toast';
+import {
+  showToast } from '@/shared/lib/toast';
 
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import React,
+  { useState,
+  useEffect } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   getCatalogueAction,
   updateVariantPriceAction,
-  type ManagerCatalogueItem,
-  type ManagerCatalogueVariant,
 } from '../controllers/manager-nav.actions';
+import type { ManagerCatalogueItem, ManagerCatalogueVariant } from '../models/manager-operations.repository';
 import { formatUgx } from '@/shared/models/money';
 import { Tag, Edit2, Download, Upload, CheckCircle2 } from 'lucide-react';
 

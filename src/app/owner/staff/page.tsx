@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function StaffPage() {
   return (
-    <AppShell role="owner" userDisplayName="Godfrey Mugisha" pageTitle="Staff">
+    <AppShell role="owner" userDisplayName="Owner" pageTitle="Staff">
       <OwnerStaffView />
     </AppShell>
   );

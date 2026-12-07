@@ -1,19 +1,25 @@
 'use client';
 
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect, useRef } from 'react';
+import {
+  useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
+import React,
+  { useState,
+  useEffect,
+  useRef } from 'react';
 import Link from 'next/link';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import { formatUGX } from '@/shared/models/money';
 import { formatUgPhoneDisplay } from '@/shared/models/phone';
 import {
   getVisitsTabsDataAction,
   requestManagerApprovalAction,
-  ReceptionQueueItem,
-  ReceptionKioskOrder,
   getPendingKioskOrdersAction,
 } from '../controllers/reception.actions';
+import type { ReceptionQueueItem, ReceptionKioskOrder } from '../models/reception.repository';
 import { getReceiptAction, printVisitReceipt, ReceiptDocument, ReceiptSnapshot } from '@/modules/payments';
 import {
   Scissors,

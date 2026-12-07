@@ -12,6 +12,35 @@ export function getRoleHome(role: AppRole): string {
   return ROLE_HOMES[role] || '/login';
 }
 
+export function safeRoleRedirect(role: string, candidate?: string | null): string | null {
+  const home = role === 'receptionist' ? '/reception' : `/${role}`;
+  if (!['owner', 'manager', 'hr', 'receptionist', 'staff'].includes(role)) return null;
+  if (!candidate) return home;
+  if (!candidate.startsWith('/') || candidate.startsWith('//') || candidate.includes('\\') || /[\u0000-\u001f]/.test(candidate)) return home;
+
+  let decoded = candidate;
+  try {
+    for (let i = 0; i < 3; i += 1) {
+      const next = decodeURIComponent(decoded);
+      if (next === decoded) break;
+      decoded = next;
+    }
+  } catch {
+    return home;
+  }
+  if (!decoded.startsWith('/') || decoded.startsWith('//') || decoded.includes('\\')) return home;
+
+  try {
+    const url = new URL(decoded, 'https://mzuri.invalid');
+    const root = role === 'receptionist' ? '/reception' : `/${role}`;
+    return url.origin === 'https://mzuri.invalid' && (url.pathname === root || url.pathname.startsWith(`${root}/`))
+      ? `${url.pathname}${url.search}${url.hash}`
+      : home;
+  } catch {
+    return home;
+  }
+}
+
 export function isStaffRole(role: AppRole): boolean {
   return role === 'staff' || role === 'receptionist';
 }

@@ -16,8 +16,10 @@ export interface StaffQueueItem {
   customerFirstName: string;
   serviceName: string;
   variantName: string;
-  status: 'in_progress' | 'ready' | 'blocked';
+  status: 'in_progress' | 'ready' | 'called' | 'blocked';
+  callCount: number;
   sequenceNo: number;
+  queueSeq: number;
   readyAt: string | null;
   startedAt: string | null;
   expectedReadyAt: string | null;
@@ -246,19 +248,19 @@ export class StaffRepository {
       const { data: lines, error: lErr } = await client
         .from('visit_service')
         .select(`
-          id, visit_id, sequence_no, status, ready_at, started_at, staff_user_id,
+          id, visit_id, sequence_no, status, ready_at, started_at, staff_user_id, call_count,
           service_variant:service_variant(
             id, name, expected_minutes,
             service:service(id, name)
           ),
           visit:visit!inner(
-            id, ticket_code, status, queued_at, business_day_id,
+            id, ticket_code, status, queued_at, queue_seq, business_day_id,
             customer:customer(first_name)
           )
         `)
         .eq('visit.business_day_id', bday.id)
         .in('visit.status', ['in_service', 'queued'])
-        .in('status', ['in_progress', 'ready', 'blocked'])
+        .in('status', ['in_progress', 'ready', 'called', 'blocked'])
         .order('sequence_no', { ascending: true });
 
       if (lErr) {
@@ -289,7 +291,9 @@ export class StaffRepository {
           serviceName: l.service_variant?.service?.name || 'Service',
           variantName: l.service_variant?.name || 'Standard',
           status: l.status,
+          callCount: Number(l.call_count || 0),
           sequenceNo: l.sequence_no,
+          queueSeq: Number(l.visit.queue_seq || Number.MAX_SAFE_INTEGER),
           readyAt: l.ready_at,
           startedAt: l.started_at,
           expectedReadyAt: null,
@@ -298,7 +302,7 @@ export class StaffRepository {
 
         if (isMine && l.status === 'in_progress' && !nowItem) {
           nowItem = item;
-        } else if (l.status === 'ready') {
+        } else if (l.status === 'ready' || l.status === 'called') {
           if (isMine) {
             myReady.push(item);
           } else if (isPool && hasSkill) {
@@ -314,6 +318,9 @@ export class StaffRepository {
       });
 
       // Limit pool items to top 3 longest waiting
+      const byQueuePosition = (a: StaffQueueItem, b: StaffQueueItem) => a.queueSeq - b.queueSeq || a.sequenceNo - b.sequenceNo;
+      myReady.sort(byQueuePosition);
+      poolReady.sort(byQueuePosition);
       const topPool = poolReady.slice(0, 3);
       const nextList = [...myReady, ...topPool];
 
@@ -357,109 +364,47 @@ export class StaffRepository {
     }
   }
 
-  async startLine(lineId: string, actorUserId: string): Promise<Result<{ success: boolean }>> {
+  async startLine(lineId: string, actorUserId: string, reason?: string): Promise<Result<{ success: boolean }>> {
     try {
       const client = getServiceRoleClient();
-      const now = new Date().toISOString();
-      const todayDate = now.split('T')[0];
-
-      // 1. Clock-in rule
-      const { data: att } = await client
-        .from('attendance')
-        .select('clock_in, clock_out, on_break')
-        .eq('staff_user_id', actorUserId)
-        .eq('business_date', todayDate)
-        .maybeSingle();
-
-      if (!att || !att.clock_in || att.clock_out || att.on_break) {
-        return fail({ code: 'FORBIDDEN', message: "Tap I'm in first" });
-      }
-
-      // 2. One active line rule
-      const { count: activeCount } = await client
-        .from('visit_service')
-        .select('id', { count: 'exact', head: true })
-        .eq('staff_user_id', actorUserId)
-        .eq('status', 'in_progress');
-
-      if (activeCount && activeCount > 0) {
-        return fail({ code: 'CONFLICT', message: 'Finish your current service first' });
-      }
-
-      // 3. Fetch line details
-      const { data: line, error: lErr } = await client
-        .from('visit_service')
-        .select('id, visit_id, sequence_no, status, staff_user_id')
-        .eq('id', lineId)
-        .single();
-
-      if (lErr || !line) {
-        return fail({ code: 'NOT_FOUND', message: 'Service line not found' });
-      }
-
-      // 4. Atomic pool claim / ownership check
-      if (line.staff_user_id && line.staff_user_id !== actorUserId) {
-        return fail({ code: 'FORBIDDEN', message: 'This line is assigned to another team member' });
-      }
-
-      if (line.status === 'in_progress' && line.staff_user_id === actorUserId) {
-        return ok({ success: true });
-      }
-
-      // 5. Sequence rule: previous sequential line must be done
-      if (line.sequence_no > 1) {
-        const { data: prevLine } = await client
-          .from('visit_service')
-          .select('id, status, sequence_no')
-          .eq('visit_id', line.visit_id)
-          .eq('sequence_no', line.sequence_no - 1)
-          .maybeSingle();
-
-        if (prevLine && prevLine.status !== 'done' && prevLine.status !== 'skipped' && prevLine.status !== 'cancelled') {
-          return fail({
-            code: 'FORBIDDEN',
-            message: 'Earlier step not finished',
-          });
-        }
-      }
-
-      // 6. Atomic claim and update
-      const { error: updErr, count } = await client
-        .from('visit_service')
-        .update({
-          status: 'in_progress',
-          staff_user_id: actorUserId,
-          started_at: now,
-        })
-        .eq('id', lineId)
-        .in('status', ['ready', 'in_progress']);
-
-      if (updErr) {
-        return fail({ code: 'INTERNAL_ERROR', message: updErr.message });
-      }
-
-      // 7. Ensure visit status is in_service
-      await client
-        .from('visit')
-        .update({ status: 'in_service', updated_at: now })
-        .eq('id', line.visit_id);
-
-      // 8. Audit log
-      await client.from('audit_log').insert({
-        organization_id: 'a0000000-0000-0000-0000-000000000001',
-        location_id: 'b0000000-0000-0000-0000-000000000001',
-        actor_id: actorUserId,
-        actor_role: 'staff',
-        action: 'LINE_STARTED',
-        entity_type: 'visit_service',
-        entity_id: lineId,
-        category: 'operations',
+      const { data, error } = await client.rpc('start_queue_service_line', {
+        p_line_id: lineId,
+        p_actor_id: actorUserId,
+        p_reason: reason || null,
       });
-
+      if (error) return fail({ code: 'INTERNAL_ERROR', message: error.message });
+      if (!data?.success) return fail({ code: data?.code || 'CONFLICT', message: data?.message || 'Could not start service.' });
       return ok({ success: true });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to start service line';
       return fail({ code: 'INTERNAL_ERROR', message });
+    }
+  }
+
+  async callLine(lineId: string, actorUserId: string, reason?: string): Promise<Result<{ success: boolean }>> {
+    return this.queueAction('call_service_line', lineId, actorUserId, reason);
+  }
+
+  async recallLine(lineId: string, actorUserId: string, reason?: string): Promise<Result<{ success: boolean }>> {
+    return this.queueAction('recall_service_line', lineId, actorUserId, reason);
+  }
+
+  async noShowLine(lineId: string, actorUserId: string, reason: string): Promise<Result<{ success: boolean }>> {
+    return this.queueAction('no_show_service_line', lineId, actorUserId, reason);
+  }
+
+  private async queueAction(name: 'call_service_line' | 'recall_service_line' | 'no_show_service_line', lineId: string, actorUserId: string, reason?: string): Promise<Result<{ success: boolean }>> {
+    try {
+      const { data, error } = await getServiceRoleClient().rpc(name, {
+        p_line_id: lineId,
+        p_actor_id: actorUserId,
+        p_reason: reason || null,
+      });
+      if (error) return fail({ code: 'INTERNAL_ERROR', message: error.message });
+      if (!data?.success) return fail({ code: data?.code || 'CONFLICT', message: data?.message || 'Queue action failed.' });
+      return ok({ success: true });
+    } catch (error) {
+      return fail({ code: 'INTERNAL_ERROR', message: error instanceof Error ? error.message : 'Queue action failed.' });
     }
   }
 

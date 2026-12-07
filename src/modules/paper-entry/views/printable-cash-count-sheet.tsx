@@ -110,11 +110,11 @@ export function CashCountSheetComponent({
       <div className="grid grid-cols-2 gap-6 pt-3 border-t-2 border-black text-[8.5pt]">
         <div>
           <div>Counted By (Receptionist): _______________________________</div>
-          <div className="mt-1">Name: Mary Namubiru • Time: ____:____</div>
+          <div className="mt-1">Name: ____________________ • Time: ____:____</div>
         </div>
         <div>
           <div>Countersigned By (Manager): _______________________________</div>
-          <div className="mt-1">Name: Joan Tumusiime • Shift Close Confirmation</div>
+          <div className="mt-1">Name: ____________________ • Shift Close Confirmation</div>
         </div>
       </div>
     </div>

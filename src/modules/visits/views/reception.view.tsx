@@ -10,7 +10,7 @@ import { lookupCustomerByPhoneAction, createCustomerAction, CustomerProfile } fr
 import { getLiveQueueAction, VisitRecord } from '@/modules/visits';
 
 export function ReceptionView() {
-  const [phone, setPhone] = useState('0772123456');
+  const [phone, setPhone] = useState('');
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [catalogue, setCatalogue] = useState<ServiceItem[]>([]);
   const [basket, setBasket] = useState<ServiceVariant[]>([]);
@@ -73,7 +73,7 @@ export function ReceptionView() {
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="Enter phone (07xx or +256)"
+                placeholder="Enter phone (07xx… or +2567xx…)"
                 className="flex-1 px-3 py-2 border rounded-md text-sm outline-none focus:ring-2 focus:ring-primary"
               />
               <Button onClick={handlePhoneSearch} disabled={loading} size="sm">

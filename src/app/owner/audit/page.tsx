@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function AuditPage() {
   return (
-    <AppShell role="owner" userDisplayName="Godfrey Mugisha" pageTitle="Audit log">
+    <AppShell role="owner" userDisplayName="Owner" pageTitle="Audit log">
       <OwnerAuditView />
     </AppShell>
   );

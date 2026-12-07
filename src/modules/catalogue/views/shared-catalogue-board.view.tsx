@@ -21,12 +21,14 @@ import {
   updateServiceMetadataAction,
   getCanonicalCategoriesAction,
   updateCanonicalCategoriesAction,
-  type CatalogueServiceItem,
-  type CatalogueVariantItem,
-  type CataloguePriceHistoryItem,
-  type CatalogueChangeItem,
-  type CatalogueStaffOption,
 } from '../controllers/catalogue.actions';
+import type {
+  CatalogueServiceItem,
+  CatalogueVariantItem,
+  CataloguePriceHistoryItem,
+  CatalogueChangeItem,
+  CatalogueStaffOption,
+} from '../models/catalogue.repository';
 import {
   Plus,
   Edit2,

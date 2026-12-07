@@ -18,23 +18,6 @@ import {
   type ManagerCustomerItem,
   type ManagerReportsData,
 } from '../models/manager-operations.repository';
-export type {
-  ManagerTodayStats,
-  ManagerQueueItem,
-  ManagerAttendanceSummary,
-  ManagerRecentActivity,
-  ManagerAppointmentItem,
-  ManagerCatalogueItem,
-  ManagerCatalogueVariant,
-  ManagerDiscountReason,
-  ManagerReconciliationData,
-  ManagerReconciliationEntry,
-  ManagerStaffMember,
-  StaffTargetSetting,
-  ManagerDeviceItem,
-  ManagerCustomerItem,
-  ManagerReportsData,
-};
 import { DayRepository, BusinessDayState } from '@/modules/day';
 import { getAuthUser } from '@/modules/auth';
 import { HrRepository } from '@/modules/people-hr';
@@ -145,9 +128,27 @@ export async function decideApprovalRequestAction(
 export async function getQueueBoardAction() {
   const res = await managerRepo.getQueueBoard();
   if (!res.success) {
-    return { success: false, data: { pool_lines: [], stylists: [] }, error: res.error.message };
+    return { success: false, data: { pool_lines: [], stylists: [], recovery_visits: [] }, error: res.error.message };
   }
   return { success: true, data: res.data };
+}
+
+export async function restoreQueuePositionAction(visitId: string, reason: string) {
+  const actor = await getAuthUser();
+  if (!actor || actor.role !== 'manager') return { success: false, error: 'Manager access required.' };
+  if (!visitId || !reason.trim()) return { success: false, error: 'A ticket and reason are required.' };
+  const res = await managerRepo.restoreQueuePosition(visitId, actor.id, reason.trim());
+  if (!res.success) return { success: false, error: res.error.message };
+  return { success: true };
+}
+
+export async function callQueueLineAction(lineId: string, reason: string) {
+  const actor = await getAuthUser();
+  if (!actor || actor.role !== 'manager') return { success: false, error: 'Manager access required.' };
+  if (!lineId || !reason.trim()) return { success: false, error: 'A ticket and reason are required.' };
+  const res = await managerRepo.callQueueLine(lineId, actor.id, reason.trim());
+  if (!res.success) return { success: false, error: res.error.message };
+  return { success: true };
 }
 
 export async function reassignLineAction(lineId: string, targetStaffId: string | null, reasonCode: string) {
@@ -160,8 +161,8 @@ export async function reassignLineAction(lineId: string, targetStaffId: string |
 
 export async function startOutOfOrderAction(lineId: string, staffId: string, reasonCode: string) {
   const authUser = await getAuthUser();
-  const managerId = authUser?.id || 'c0000000-0000-0000-0000-000000000002';
-  const res = await managerRepo.startOutOfOrder(lineId, managerId, staffId, reasonCode);
+  if (!authUser || authUser.role !== 'manager') return { success: false, error: 'Manager access required.' };
+  const res = await managerRepo.startOutOfOrder(lineId, authUser.id, staffId, reasonCode);
   if (!res.success) return { success: false, error: res.error.message };
   return { success: true };
 }

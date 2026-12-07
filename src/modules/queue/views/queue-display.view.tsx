@@ -1,241 +1,73 @@
-'use client';
+import React from 'react';
+import type { QueueDisplayBoardState, QueueDisplayBoardItem } from '@/modules/visits';
+import { QueueDisplayClock } from './queue-display-clock.client';
+import { QueueDisplayClientControls } from './queue-display-controls.client';
+import { QueueDisplayLiveRefresh } from './queue-display-live.client';
 
-import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import {
-  getQueueDisplayBoardAction,
-  type QueueDisplayBoardState,
-  type QueueDisplayBoardItem,
-} from '@/modules/visits';
-import { getBusinessDayStatusAction } from '@/modules/reception';
+function TicketCode({ item, prominent = false }: { item: QueueDisplayBoardItem; prominent?: boolean }) {
+  return <span className={`tabular-nums font-black tracking-wide ${prominent ? 'text-[clamp(2.8rem,7vw,8.5rem)]' : 'text-[clamp(1.2rem,2vw,3rem)]'}`}>{item.ticketCode}</span>;
+}
 
-export function QueueDisplayView() {
-  const [board, setBoard] = useState<QueueDisplayBoardState>({
-    nowServing: [],
-    nextUp: [],
-    waitingList: [],
-    estimatedWaitMinutes: 0,
-  });
-  const [lastUpdated, setLastUpdated] = useState<string>('');
-  const [isReconnecting, setIsReconnecting] = useState<boolean>(false);
-  const [recentChangedTicket, setRecentChangedTicket] = useState<string | null>(null);
-  const [businessDayOpen, setBusinessDayOpen] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    updateBoard();
-  }, []);
-
-  async function updateBoard() {
-    try {
-      const [res, day] = await Promise.all([getQueueDisplayBoardAction(), getBusinessDayStatusAction()]);
-      if (day.success) setBusinessDayOpen(day.data.is_open);
-      if (res.success && res.data) {
-        setBoard((prev) => {
-          // Detect changes for gentle highlight
-          const prevCodes = new Set([...prev.nowServing, ...prev.nextUp].map((t) => t.ticketCode));
-          const newCodes = [...res.data.nowServing, ...res.data.nextUp].map((t) => t.ticketCode);
-          const changed = newCodes.find((code) => !prevCodes.has(code));
-          if (changed) {
-            setRecentChangedTicket(changed);
-            setTimeout(() => setRecentChangedTicket(null), 3000);
-          }
-          return res.data;
-        });
-        setIsReconnecting(false);
-      }
-      const now = new Date();
-      setLastUpdated(
-        now.toLocaleTimeString('en-UG', { hour: '2-digit', minute: '2-digit' })
-      );
-    } catch {
-      setIsReconnecting(true);
-    }
-  }
-  useSalonLiveRefresh(() => { void updateBoard(); }, true, ['visit', 'visit_service', 'app_user', 'service_variant', 'service', 'business_day']);
-
-
-  // Format wait estimate header text
-  const waitEstimateText =
-    board.estimatedWaitMinutes > 0
-      ? `About ${board.estimatedWaitMinutes - 5} to ${board.estimatedWaitMinutes + 5} minutes`
-      : null;
-
-  // Collapse waiting tickets if more than 8
-  const maxWaitingVisible = 8;
-  const visibleWaiting = board.waitingList.slice(0, maxWaitingVisible);
-  const overflowWaitingCount = board.waitingList.length - visibleWaiting.length;
-
-  if (businessDayOpen === false) return <div className="min-h-screen bg-[#0A0E14] text-white flex items-center justify-center p-8 text-center"><div><h1 className="text-3xl font-bold">Mzuri Unisex Salon</h1><p className="mt-5 text-xl text-slate-300">Not open yet</p></div></div>;
+export function QueueDisplayView({
+  board,
+  boardLoaded,
+  businessDayOpen,
+  timestamp,
+}: {
+  board: QueueDisplayBoardState;
+  boardLoaded: boolean;
+  businessDayOpen: boolean;
+  timestamp: string;
+}) {
+  const salonName = process.env.NEXT_PUBLIC_SALON_NAME || 'Mzuri Unisex Salon';
+  const branchName = process.env.NEXT_PUBLIC_BRANCH_NAME || 'Mbarara';
+  const waitingVisible = board.waitingList.slice(0, 8);
+  const moreWaiting = Math.max(0, board.waitingList.length - waitingVisible.length);
 
   return (
-    <div className="min-h-screen bg-[#0A0E14] text-[#F6F8FB] flex flex-col p-6 lg:p-10 select-none font-sans overflow-hidden">
-      {/* Header */}
-      <header className="flex justify-between items-center pb-6 border-b border-[#1E2633]">
-        <div className="space-y-0.5">
-          <h1 className="text-2xl lg:text-3xl tracking-tight text-white flex items-center gap-3">
-            <span className="font-semibold">Mzuri</span>
-            <span className="font-normal text-slate-300">Unisex Salon</span>
-            <span className="text-xs font-medium text-[#4C7DF5] px-2.5 py-0.5 rounded-full border border-[#4C7DF5]/30 bg-[#4C7DF5]/10">
-              Mbarara
-            </span>
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-4 text-xs tabular-nums text-[#8A94A6]">
-          {isReconnecting && (
-            <span className="px-2.5 py-1 bg-amber-950/80 text-amber-300 border border-amber-800 rounded-md font-sans">
-              Reconnecting...
-            </span>
-          )}
-          <span>Updated {lastUpdated || 'just now'}</span>
-        </div>
-      </header>
-
-      {/* 3-Column Live Board */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 mt-6">
-        {/* COLUMN 1: NOW SERVING */}
-        <section className="bg-[#111827] border border-[#1E2633] rounded-2xl p-6 flex flex-col shadow-sm">
-          <div className="flex items-center justify-between pb-4 border-b border-[#1E2633]">
-            <h2 className="text-lg lg:text-xl font-semibold tracking-tight text-white">
-              Now serving
-            </h2>
-            <span className="text-xs font-medium px-2.5 py-0.5 bg-[#0A0E14] text-[#8A94A6] rounded-full border border-[#1E2633]">
-              {board.nowServing.length} active
-            </span>
+    <div data-board-ready={boardLoaded ? 'true' : 'false'} className="h-dvh min-h-[620px] overflow-hidden bg-[#F3F6FC] px-[clamp(12px,2vw,40px)] py-[clamp(10px,1.5vh,24px)] text-[#0B1427] font-sans select-none">
+      <QueueDisplayLiveRefresh />
+      <div className="mx-auto flex h-full max-w-[2600px] flex-col gap-[clamp(10px,1.5vh,22px)]">
+        <header className="flex min-h-[64px] shrink-0 items-center justify-between border-b border-slate-200 pb-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#1749D1] text-2xl font-black text-white shadow-sm" aria-label={`${salonName} logo`}>M</div>
+            <div className="min-w-0"><h1 className="truncate text-[clamp(1rem,1.8vw,2rem)] font-bold tracking-tight">{salonName}</h1><p className="text-sm font-medium text-slate-500">{branchName}</p></div>
           </div>
-
-          <div className="flex-1 space-y-3 pt-5 overflow-hidden">
-            {board.nowServing.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-[#566174] text-sm text-center">
-                No one is being served right now.
-              </div>
-            ) : (
-              board.nowServing.map((item) => {
-                const isHighlight = item.ticketCode === recentChangedTicket;
-                return (
-                  <div
-                    key={item.ticketCode}
-                    className={`p-5 rounded-xl border flex items-center justify-between transition-all duration-300 ${
-                      isHighlight
-                        ? 'bg-[#1F4FD8]/25 border-[#4C7DF5] ring-1 ring-[#4C7DF5]'
-                        : 'bg-[#0A0E14] border-[#1E2633]'
-                    }`}
-                  >
-                    <div>
-                      <span className="text-[10px] tracking-normal text-[#8A94A6] font-semibold block">
-                        Ticket
-                      </span>
-                      <span className="text-4xl lg:text-5xl tabular-nums font-black text-[#4C7DF5] tracking-tight">
-                        {item.ticketCode}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-xs tracking-normal text-[#8A94A6] font-medium block">
-                        Stylist / Station
-                      </span>
-                      <span className="text-lg lg:text-xl font-bold text-white block mt-0.5">
-                        {item.assignedTo || 'Station'}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
+          <div className="flex items-center gap-[clamp(10px,2vw,36px)] text-right">
+            <QueueDisplayClock timestamp={timestamp} />
+            <QueueDisplayClientControls called={board.called} />
           </div>
-        </section>
+        </header>
 
-        {/* COLUMN 2: NEXT */}
-        <section className="bg-[#111827] border border-[#1E2633] rounded-2xl p-6 flex flex-col shadow-sm">
-          <div className="flex items-center justify-between pb-4 border-b border-[#1E2633]">
-            <h2 className="text-lg lg:text-xl font-semibold tracking-tight text-white">
-              Next
-            </h2>
-            <span className="text-xs font-medium px-2.5 py-0.5 bg-[#0A0E14] text-[#8A94A6] rounded-full border border-[#1E2633]">
-              Ready up to {board.nextUp.length}
-            </span>
-          </div>
-
-          <div className="flex-1 space-y-3 pt-5 overflow-hidden">
-            {board.nextUp.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-[#566174] text-sm text-center">
-                Next stations will appear here.
-              </div>
-            ) : (
-              board.nextUp.map((item) => {
-                const isHighlight = item.ticketCode === recentChangedTicket;
-                return (
-                  <div
-                    key={item.ticketCode}
-                    className={`p-4 rounded-xl border flex items-center justify-between transition-all duration-300 ${
-                      isHighlight
-                        ? 'bg-[#1F4FD8]/20 border-[#4C7DF5]'
-                        : 'bg-[#0A0E14] border-[#1E2633]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl lg:text-3xl tabular-nums font-bold text-white">
-                        {item.ticketCode}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-xs text-[#4C7DF5] font-medium block">
-                        {item.nextDetail || `For ${item.assignedTo}`}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </section>
-
-        {/* COLUMN 3: WAITING */}
-        <section className="bg-[#111827] border border-[#1E2633] rounded-2xl p-6 flex flex-col shadow-sm">
-          <div className="flex items-center justify-between pb-4 border-b border-[#1E2633]">
-            <div>
-              <h2 className="text-lg lg:text-xl font-semibold tracking-tight text-white">
-                Waiting
-              </h2>
-              {waitEstimateText && (
-                <p className="text-[11px] text-[#8A94A6] mt-0.5">
-                  {waitEstimateText}
-                </p>
-              )}
-            </div>
-            <span className="text-xs font-medium px-2.5 py-0.5 bg-[#0A0E14] text-[#8A94A6] rounded-full border border-[#1E2633]">
-              {board.waitingList.length} in line
-            </span>
-          </div>
-
-          <div className="flex-1 pt-5 space-y-2 overflow-hidden">
-            {board.waitingList.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-[#566174] text-sm text-center">
-                No one is waiting in line.
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {visibleWaiting.map((item) => (
-                    <div
-                      key={item.ticketCode}
-                      className="p-3 bg-[#0A0E14] border border-[#1E2633] rounded-xl text-center"
-                    >
-                      <span className="text-xl lg:text-2xl tabular-nums font-semibold text-slate-200">
-                        {item.ticketCode}
-                      </span>
-                    </div>
-                  ))}
+        {businessDayOpen ? (
+          <main className="grid min-h-0 flex-1 grid-rows-[1.08fr_.92fr] gap-[clamp(10px,1.5vh,22px)]">
+            <div className="grid min-h-0 grid-cols-[1.65fr_1fr] gap-[clamp(10px,1.5vw,24px)]">
+              <section aria-label="Called tickets" className="flex min-h-0 flex-col overflow-hidden rounded-[clamp(18px,2.5vw,40px)] border border-blue-200 bg-white shadow-sm">
+                <div className="flex shrink-0 items-center justify-between border-b border-blue-100 px-[clamp(16px,2vw,36px)] py-[clamp(12px,1.6vh,24px)]"><div><p className="text-xs font-bold tracking-[.18em] text-[#1749D1]">Please proceed</p><h2 className="text-[clamp(1.25rem,2vw,2.4rem)] font-extrabold">Called · Please proceed</h2></div><span className="rounded-full bg-blue-50 px-4 py-1.5 text-sm font-bold text-[#1749D1]">{board.called.length} called</span></div>
+                <div className="grid min-h-0 flex-1 grid-cols-2 gap-[clamp(10px,1vw,18px)] p-[clamp(12px,1.5vw,28px)]">
+                  {board.called.length === 0 ? <div className="col-span-2 flex items-center justify-center rounded-3xl bg-[#F5F8FF] text-center"><div><div className="text-[clamp(2rem,5vw,5rem)] font-black text-slate-300">—</div><p className="mt-2 text-[clamp(.9rem,1.4vw,1.4rem)] font-semibold text-slate-500">Please watch the screen for your ticket</p></div></div> : board.called.slice(0, 4).map((item) => <article key={item.ticketCode} className="queue-call-pulse flex min-h-0 flex-col items-center justify-center rounded-[clamp(16px,2vw,32px)] bg-[#1749D1] px-3 text-center text-white shadow-md"><p className="text-[clamp(.7rem,1.2vw,1.4rem)] font-bold tracking-[.2em] text-blue-100">Called · Please proceed</p><TicketCode item={item} prominent /><p className="text-[clamp(1rem,2vw,2rem)] font-bold">{item.assignedTo || 'Please proceed to reception'}</p></article>)}
                 </div>
+              </section>
 
-                {overflowWaitingCount > 0 && (
-                  <div className="p-3 text-center bg-[#0A0E14]/60 border border-dashed border-[#1E2633] rounded-xl text-xs text-[#8A94A6] font-medium">
-                    + {overflowWaitingCount} more in queue
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </section>
+              <section aria-label="Being served now" className="flex min-h-0 flex-col overflow-hidden rounded-[clamp(18px,2.5vw,40px)] border border-slate-200 bg-white shadow-sm">
+                <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-[clamp(16px,2vw,36px)] py-[clamp(12px,1.6vh,24px)]"><div><p className="text-xs font-bold tracking-[.18em] text-slate-500">At a station</p><h2 className="text-[clamp(1.25rem,2vw,2.4rem)] font-extrabold">Being served now</h2></div><span className="rounded-full bg-slate-100 px-4 py-1.5 text-sm font-bold text-slate-700">{board.nowServing.length} serving</span></div>
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-[clamp(12px,1.5vw,28px)]">
+                  {board.nowServing.length === 0 ? <div className="flex flex-1 items-center justify-center rounded-3xl bg-slate-50 text-center text-[clamp(.9rem,1.5vw,1.5rem)] font-medium text-slate-500">No one is being served right now.</div> : board.nowServing.slice(0, 3).map((item) => <article key={item.ticketCode} className="flex min-h-0 flex-1 items-center justify-between gap-3 rounded-3xl bg-[#F4F6FA] px-[clamp(12px,1.4vw,28px)]"><TicketCode item={item} /><div className="text-right"><p className="text-xs font-semibold tracking-wide text-slate-500">Stylist</p><p className="text-[clamp(1rem,1.8vw,2rem)] font-bold">{item.assignedTo}</p></div></article>)}
+                </div>
+              </section>
+            </div>
+
+            <div className="grid min-h-0 grid-cols-[.82fr_1.15fr_1fr] gap-[clamp(10px,1.5vw,24px)]">
+              <section aria-label="Queue counts" className="grid min-h-0 grid-cols-1 gap-2 rounded-[clamp(18px,2.5vw,40px)] border border-slate-200 bg-white p-[clamp(12px,1.4vw,26px)] shadow-sm">{[['Waiting', board.waitingList.length], ['Up next', board.nextUp.length], ['Serving now', board.nowServing.length]].map(([label, count]) => <div key={label} className="flex min-h-0 items-center justify-between border-b border-slate-100 last:border-0"><span className="text-[clamp(.8rem,1.2vw,1.3rem)] font-semibold text-slate-500">{label}</span><span className="tabular-nums text-[clamp(1.4rem,2.5vw,3rem)] font-black text-[#1749D1]">{count}</span></div>)}</section>
+              <section aria-label="Up next" className="min-h-0 overflow-hidden rounded-[clamp(18px,2.5vw,40px)] border border-slate-200 bg-white p-[clamp(12px,1.4vw,26px)] shadow-sm"><div className="mb-2 flex items-center justify-between"><h2 className="text-[clamp(1rem,1.5vw,1.7rem)] font-extrabold">Up next</h2><span className="text-xs font-semibold text-slate-500">Next three</span></div>{board.nextUp.length === 0 ? <div className="flex h-[75%] items-center justify-center text-center text-sm text-slate-500">Next tickets will appear here.</div> : <div className="grid h-[calc(100%-2rem)] grid-rows-3 gap-2">{board.nextUp.map((item) => <div key={item.ticketCode} className="flex min-h-0 items-center justify-between gap-3 rounded-2xl bg-[#F4F6FA] px-4"><TicketCode item={item} /><span className="truncate text-right text-[clamp(.75rem,1vw,1.1rem)] font-semibold text-slate-600">{item.nextDetail || `For ${item.assignedTo}`}</span></div>)}</div>}</section>
+              <section aria-label="Waiting tickets" className="min-h-0 overflow-hidden rounded-[clamp(18px,2.5vw,40px)] border border-slate-200 bg-white p-[clamp(12px,1.4vw,26px)] shadow-sm"><div className="mb-2 flex items-center justify-between"><h2 className="text-[clamp(1rem,1.5vw,1.7rem)] font-extrabold">Waiting</h2><span className="text-xs font-semibold text-slate-500">In queue</span></div>{board.waitingList.length === 0 ? <div className="flex h-[75%] items-center justify-center text-center text-sm text-slate-500">No one is waiting.</div> : <><div className="grid grid-cols-4 gap-2">{waitingVisible.map((item) => <div key={item.ticketCode} className="rounded-xl bg-[#F4F6FA] py-2 text-center"><TicketCode item={item} /></div>)}</div>{moreWaiting > 0 && <p className="mt-2 text-center text-sm font-semibold text-slate-500">+ {moreWaiting} more</p>}</>}</section>
+            </div>
+          </main>
+        ) : (
+          <main className="flex min-h-0 flex-1 items-center justify-center rounded-[clamp(20px,3vw,48px)] border border-slate-200 bg-white text-center shadow-sm"><div><div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-blue-50 text-4xl text-[#1749D1]">M</div><h2 className="mt-5 text-[clamp(2rem,5vw,5rem)] font-black">We’ll be with you soon</h2><p className="mt-3 text-[clamp(1rem,2vw,1.8rem)] text-slate-500">The salon is currently closed.</p></div></main>
+        )}
+
+        <footer className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-t border-slate-200 pt-2 text-[clamp(.65rem,.9vw,.95rem)] text-slate-500"><p className="truncate">{board.instructionText}</p><p className="shrink-0">Pair this screen to enable announcements</p></footer>
       </div>
     </div>
   );

@@ -7,7 +7,7 @@ insert into public.app_user (
   'c2000000-0000-0000-0000-000000000001',
   'a0000000-0000-0000-0000-000000000001',
   'b0000000-0000-0000-0000-000000000001',
-  'Gate Test User', 'Gate Test', '+256700000001', 'staff', 'active',
+  'Gate Test User', 'Gate Test', 'TEST-GATE-STAFF-001', 'staff', 'active',
   (now() at time zone 'Africa/Kampala')::date
 );
 

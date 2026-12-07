@@ -1,17 +1,23 @@
 'use client';
 
-import { showToast } from '@/shared/lib/toast';
+import {
+  showToast } from '@/shared/lib/toast';
 
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import React,
+  { useState,
+  useEffect } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   getCustomersAction,
   mergeCustomersAction,
   setCustomerTierAction,
-  type ManagerCustomerItem,
 } from '../controllers/manager-nav.actions';
+import type { ManagerCustomerItem } from '../models/manager-operations.repository';
 import { UserCheck, GitMerge, Search, Phone, Calendar, CheckCircle2, Download, Star, Filter } from 'lucide-react';
 
 export function ManagerCustomersView() {

@@ -102,4 +102,22 @@ describe('identity middleware context', () => {
     expect(forwardedHeader(response, 'x-mzuri-session-verified')).toBe('1');
     expect(client.rpc).not.toHaveBeenCalled();
   });
+
+  it('allows unauthenticated users to render the sign-in page', async () => {
+    claims.mockResolvedValueOnce({ data: { claims: null }, error: null });
+    const response = await middleware(nextRequest('/login'));
+    expect(response.status).toBe(200);
+  });
+
+  it('routes an authenticated account opening login to its own allowed deep link', async () => {
+    const response = await middleware(nextRequest('/login?next=%2Fmanager%2Fqueue'));
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('https://salon.test/manager/queue');
+  });
+
+  it('falls back to the authenticated role home for a login deep link outside that role', async () => {
+    const response = await middleware(nextRequest('/login?next=%2Fowner'));
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('https://salon.test/manager');
+  });
 });

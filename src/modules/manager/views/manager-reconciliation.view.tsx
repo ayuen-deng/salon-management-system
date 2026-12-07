@@ -1,17 +1,22 @@
 'use client';
 
-import { showToast } from '@/shared/lib/toast';
+import {
+  showToast } from '@/shared/lib/toast';
 
 import { useSalonLiveRefresh } from '@/shared/lib/salon-live-updates';
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/views/ui/card';
+import React,
+  { useState,
+  useEffect } from 'react';
+import { Card,
+  CardHeader,
+  CardTitle,
+  CardContent } from '@/shared/views/ui/card';
 import { Button } from '@/shared/views/ui/button';
 import {
   getReconciliationDataAction,
   writeOffReconciliationAction,
-  type ManagerReconciliationData,
-  type ManagerReconciliationEntry,
 } from '../controllers/manager-nav.actions';
+import type { ManagerReconciliationData, ManagerReconciliationEntry } from '../models/manager-operations.repository';
 import { formatUgx } from '@/shared/models/money';
 import { Landmark, ArrowRightLeft, AlertTriangle, CheckCircle2, FileText, Ban } from 'lucide-react';
 
