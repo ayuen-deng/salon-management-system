@@ -1,5 +1,10 @@
 # Kiosk order operations
 
+## Staff sign-in and PIN recovery
+- Staff and managers enter only their username and PIN at `/login`; the server selects the role. Do not use role tabs or role query parameters.
+- A signed-in user can use **Change PIN** in the user menu after entering the current PIN. If they have forgotten it, ask Manager or HR to reset it through the access workflow; do not use email or SMS recovery.
+- The first-login PIN change runs before the attendance gate. After it completes, a non-owner must be clocked In before workspace access.
+
 - A kiosk `K` number identifies a pending order, not a queue position. Reception assigns the `A`/`P` queue ticket only after successful payment in the reception workflow.
 - Unpaid kiosk orders expire after `kiosk_order_expiry_minutes` (20 minutes by default). If a customer returns after expiry, ask reception to create a new visit; do not reuse the expired K number or take payment against it.
 - Expiry runs once per minute, marks the draft `expired`, and writes a system activity event. The row is retained for reference.

@@ -20,11 +20,11 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<set-from-Supabase-project-api-settings>
 SUPABASE_SERVICE_ROLE_KEY=<set-as-a-server-only-deployment-secret>
 
 # Demo & Branding Settings
+APP_ENV=production
 NEXT_PUBLIC_APP_URL=https://your-vercel-domain.vercel.app
 NEXT_PUBLIC_TIMEZONE=Africa/Kampala
 NEXT_PUBLIC_DEFAULT_CURRENCY=UGX
-NEXT_PUBLIC_DEMO_MODE=true
-NEXT_PUBLIC_DEMO_SIMPLE_LOGIN=true
+NEXT_PUBLIC_DEMO_MODE=false
 NEXT_PUBLIC_SALON_NAME="Mzuri Unisex Salon"
 NEXT_PUBLIC_BRANCH_NAME="Mbarara"
 

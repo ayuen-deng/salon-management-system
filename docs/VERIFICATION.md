@@ -27,11 +27,11 @@ This document maps all implemented files, migrations, database policies, stored 
 
 ---
 
-## 2. Phase 1 Implementation Compliance: Single Sign-In, Role Shell & Switcher
+## 2. Phase 1 Implementation Compliance: Single Sign-In and User Menu
 - **Unified Sign-in Page (`/login`)**:
   - File: [`src/app/(auth)/login/page.tsx`](file:///c:/Users/PC/Desktop/salon-system/src/app/(auth)/login/page.tsx) and [`src/modules/auth/views/login-form.view.tsx`](file:///c:/Users/PC/Desktop/salon-system/src/modules/auth/views/login-form.view.tsx).
-  - Single component supporting Email + Password (Owner, Manager, HR) and Username + 6-Digit PIN (Receptionist, Staff mapped to synthetic emails).
-  - Pre-selection via `?role=<role>`. Zero credential auto-fill.
+  - Username + six-digit PIN for every role, mapped server-side to the existing synthetic Supabase email. The server reads the authenticated profile and selects the workspace.
+  - No role parameter, role selection, email field, or credential autofill. Open redirects and cross-role deep links fall back to the role's own home.
 - **Root Redirection (`/`)**:
   - File: [`src/app/page.tsx`](file:///c:/Users/PC/Desktop/salon-system/src/app/page.tsx)
   - Removed 8-card landing page; redirects directly to `/login`.
@@ -40,9 +40,8 @@ This document maps all implemented files, migrations, database policies, stored 
   - Left sidebar with role-specific navigation from [`src/shared/models/navigation.ts`](file:///c:/Users/PC/Desktop/salon-system/src/shared/models/navigation.ts).
   - Top bar with location name, date, live indicator, and user menu.
   - Reusable colored [`StatCard`](file:///c:/Users/PC/Desktop/salon-system/src/shared/views/ui/stat-card.tsx).
-- **Role Switcher**:
-  - Integrated in top bar: chooses target role, signs out active session, and opens `/login?role=<role>` to require legitimate credentials.
-  - Lists Paired Devices (`/desk` and `/display/queue`) to open in separate tabs.
+- **User menu**:
+  - Displays the authenticated user's name and role, Change PIN, Sign out, and paired-device links. There is no role switcher; a different person signs out and enters their own credentials.
 - **Device Views**:
   - [`/desk`](file:///c:/Users/PC/Desktop/salon-system/src/app/desk/page.tsx) and [`/display/queue`](file:///c:/Users/PC/Desktop/salon-system/src/app/display/queue/page.tsx) isolated outside authenticated workspace shells.
 
@@ -54,12 +53,10 @@ This document maps all implemented files, migrations, database policies, stored 
 - **Business Rule RPCs**: [`supabase/migrations/20261004000003_rpc_functions.sql`](file:///c:/Users/PC/Desktop/salon-system/supabase/migrations/20261004000003_rpc_functions.sql)
 - **Seed Data**: [`supabase/migrations/20261004000004_seed_data.sql`](file:///c:/Users/PC/Desktop/salon-system/supabase/migrations/20261004000004_seed_data.sql)
 - **Auth Seed Script**: Retired; `scripts/seed-demo-auth.mjs` and `npm run seed:auth` fail closed. No demo PINs are documented or seeded.
-- **Simplified Prototype Login**:
-  - Gated by `NEXT_PUBLIC_DEMO_SIMPLE_LOGIN=true`.
-  - Every role authenticates with Username + 6-digit PIN.
-  - Tab helper displays clean `"HR"` and pre-selects `?role=`.
-  - Server redirect respects actual authenticated role regardless of pre-selected tab.
-  - Generic error message `"Invalid username or PIN"` prevents user enumeration.
+- **Single sign-in**:
+  - Does not depend on `NEXT_PUBLIC_DEMO_SIMPLE_LOGIN` or a role tab.
+  - Demo banner is server-gated by `APP_ENV=local`; demo helpers are absent from staging/production.
+  - Username and PIN authentication, profile lookup, role-safe redirect, forced-PIN ordering, and attendance routing are implemented locally. Repeated-failure lockout and uniform timing checks remain in Phase 2.
 - **Phase 1 Deployment & Responsive Shell**:
   - [`vercel.json`](file:///c:/Users/PC/Desktop/salon-system/vercel.json): Vercel configuration with daily `/api/health` cron for Supabase keep-alive.
   - [`src/app/api/health/route.ts`](file:///c:/Users/PC/Desktop/salon-system/src/app/api/health/route.ts): Dynamic health ping reporting database status and roundtrip latency.

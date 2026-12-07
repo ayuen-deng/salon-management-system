@@ -45,7 +45,7 @@ export async function GET() {
       timestamp: new Date().toISOString(),
       service: 'salon-management-system',
       environment: process.env.NODE_ENV || 'development',
-      demoMode: process.env.NEXT_PUBLIC_DEMO_MODE === 'true',
+      demoMode: process.env.APP_ENV === 'local' && process.env.NEXT_PUBLIC_DEMO_MODE === 'true',
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown health check failure';

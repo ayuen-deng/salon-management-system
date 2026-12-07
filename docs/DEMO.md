@@ -32,6 +32,8 @@ This script describes the customer journey and edge cases for review. Use synthe
 
 Use a staging account provisioned through the authenticated application workflow. Do not use credentials from older demo documentation; those fixture values have been removed and must be treated as exposed if they were ever assigned to a real account. Legacy auth-seed and owner-account CLI commands are disabled. Rotate affected accounts through the app.
 
+Sign in at `/login` with the account username and PIN. The server selects the role from the authenticated account; the sign-in flow has no role tabs. Demo banners are permitted only in local development with `APP_ENV=local`; do not set that value in staging or production.
+
 ---
 
 ## 2. Interactive Role Surfaces

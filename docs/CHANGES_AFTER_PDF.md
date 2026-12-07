@@ -1,5 +1,12 @@
 # CHANGES AFTER PDF SPECIFICATION
 
+## Single sign-in and server-selected workspace
+- `/login` accepts a username and six-digit PIN only; it has no role selector, email field, or role parameter. The server authenticates the username mapped to the existing synthetic Supabase email, reads the active profile and attendance state, and returns a role-safe redirect target.
+- Owner, Manager, HR, Receptionist, and Staff are routed from their authenticated profile. A forced first-login PIN change remains first; non-owners then pass the attendance gate. An authenticated request to `/login` goes to its own workspace or attendance gate.
+- Same-origin deep links are accepted only inside the authenticated user's own workspace; invalid and cross-role targets fall back to that role's home. A future “Choose workspace” step may be considered if accounts ever need multiple roles; it is not part of the current design.
+- “Switch role” has been removed. The user menu identifies the signed-in user and provides Change PIN and Sign out. Demo banners are rendered only when server `APP_ENV=local` and the demo flag is enabled. Demo quick-fill controls are not provided.
+- Phase 1 implementation is local and awaiting review; no deployment or database migration has been applied.
+
 ## Queue identity and customer call flow (Phase 1 amendment, 2026-12-04)
 - Full confirmed payment is the queue-entry boundary. The database assigns an immutable per-business-day FIFO `queue_seq` and an audience ticket code (`M` for men, `W` for women) in the payment transaction. `K` remains reserved for unpaid kiosk orders and `P` for paper-entry references. Unpaid drafts remain without a queue ticket.
 - Reception must select an audience when selected services do not determine one. Mixed services use the explicitly selected audience.
@@ -264,7 +271,7 @@
 - **New Rules (Phase 1 Implemented):**
   1. **Modern Split Login Layout (`/login`):**
      - Full desktop split layout featuring a dark brand photography hero panel on the left (`/images/salon_hero.jpg` with a warm dark gradient overlay), refined serif wordmark **Mzuri Unisex Salon**, location mark **Mbarara**, and brand welcome text.
-     - Right form panel on white surface with segmented role selector (`Owner`, `Manager`, `HR`, `Reception`, `Staff`), username input, and 6-digit PIN with numerical keypad support (`inputmode="numeric"`), show/hide password toggle, and clear inline validation.
+     - Right form panel on white surface with a single Username and six-digit PIN form, numeric keypad support (`inputmode="numeric"`), show/hide control, accessible inline validation, and no role selector. The server chooses the role from the authenticated account.
      - On mobile screens (390px), gracefully collapses into a compact brand header and full-width form.
   2. **Three-Column Queue Display (`/display/queue`):**
      - Replaced old 2-column neon display with the specified 3-column architecture:

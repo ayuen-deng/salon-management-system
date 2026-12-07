@@ -23,10 +23,9 @@ Confirm all 4 demo devices are connected to the salon Wi-Fi or hotspot and loade
 
 ### 1.1 Owner Sign-In
 1. Hand the smartphone to Owner or show the mobile screen.
-2. Navigate to `/login?role=owner`.
-3. Enter credentials:
-   - Sign in with a staging Owner account provisioned through the application.
-4. Tap **Sign In**.
+2. Navigate to `/login`.
+3. Enter the username and PIN for a staging Owner account provisioned through the application. The server determines the role from the account.
+4. Tap **Sign in**.
 5. *Point out:* Instant redirect to the **Owner Monitor**, perfectly scaled for a 390px mobile screen with clean card layout and collapsible bottom drawer.
 
 ### 1.2 Live Morning State

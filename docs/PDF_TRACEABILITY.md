@@ -1,5 +1,13 @@
 # PDF Traceability Matrix: Salon Operations Walkthrough vs. Implemented System
 
+## Single sign-in amendment
+| Requirement | Implementation | Validation state |
+|---|---|---|
+| Username + PIN without role selection; role from active authenticated profile | `src/modules/auth/views/login-form.view.tsx`, `src/modules/auth/controllers/auth.actions.ts`, `src/modules/auth/models/auth.repository.ts` | Local implementation; checks pending |
+| Forced PIN change before attendance; route only within the signed-in role | `src/middleware.ts`, `src/modules/auth/models/login.schema.ts`, `src/app/choose-pin/page.tsx` | Regression tests added; full local check pending |
+| Sign-in return path rejects external, cross-role, and encoded open redirects | `src/modules/auth/models/login.schema.ts` | Unit coverage added; local run pending |
+| Replace role switch with identity menu and Change PIN / Sign out | `src/shared/views/layout/app-shell-client.tsx`, `src/app/change-pin/page.tsx` | Local implementation; staging screenshots pending approval to deploy |
+
 ## Queue FIFO and Call-step amendment (2026-12-04)
 | Requirement | Implementation | Validation state |
 |---|---|---|

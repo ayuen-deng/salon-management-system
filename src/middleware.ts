@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+import { safeRoleRedirect } from '@/shared/models/roles';
 
 const roleForPath: Record<string, string> = {
   owner: 'owner',
@@ -60,9 +61,12 @@ export async function middleware(request: NextRequest) {
   const section = path.split('/')[1];
   const isWorkspacePath = Boolean(roleForPath[section]);
   const isNotificationApi = path === '/api/notifications' || path.startsWith('/api/notifications/');
+  const isLoginPage = path === '/login' && request.method === 'GET';
   const isProtectedPath = isWorkspacePath || path === '/choose-pin' || path === '/attendance-gate' || path.startsWith('/api/catalogue/') || isNotificationApi;
   const isLoginAction = path === '/login' && request.method === 'POST' && request.headers.has('next-action');
-  if (!isProtectedPath && !isLoginAction) {
+  const isChoosePinAction = path === '/choose-pin' && request.method === 'POST' && request.headers.has('next-action');
+  const isAuthMaintenanceAction = isLoginAction || isChoosePinAction;
+  if (!isProtectedPath && !isLoginAction && !isLoginPage) {
     return responseWithPerfTiming(NextResponse.next({ request: { headers: forwardedHeaders } }), timings);
   }
   const supabase = createServerClient(
@@ -71,7 +75,7 @@ export async function middleware(request: NextRequest) {
     {
       cookies: {
         getAll: () => request.cookies.getAll(),
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
           cookiesToSet.forEach(({ name, value, options }) => {
             request.cookies.set(name, value);
             refreshedCookies.set(name, { name, value, options });
@@ -88,7 +92,7 @@ export async function middleware(request: NextRequest) {
   const userId = typeof claims?.sub === 'string' ? claims.sub : null;
   // Notification handlers preserve their JSON 401 behavior. Let the route
   // handler decide unauthenticated responses instead of redirecting an API.
-  if (!userId) return isNotificationApi
+  if (!userId) return isNotificationApi || isLoginAction || isLoginPage
     ? responseWithPerfTiming(response, timings)
     : redirectWithCookies(request, response, '/login', timings);
 
@@ -101,7 +105,7 @@ export async function middleware(request: NextRequest) {
     serviceRoleKey,
     { auth: { autoRefreshToken: false, persistSession: false } },
   );
-  const attendanceCheck = isLoginAction || isNotificationApi
+  const attendanceCheck = isAuthMaintenanceAction || isNotificationApi
     ? Promise.resolve({ data: true, error: null })
     : measure('attendance', () => admin.rpc('is_user_clocked_in', { p_user_id: userId }));
   const [profileResult, attendanceResult] = await Promise.all([
@@ -139,8 +143,31 @@ export async function middleware(request: NextRequest) {
   // attendance gate that these APIs did not have before.
   if (isNotificationApi) return responseWithPerfTiming(response, timings);
 
-  if (profile.must_change_pin && path !== '/choose-pin' && !isLoginAction) return redirectWithCookies(request, response, '/choose-pin', timings);
+  if (profile.must_change_pin && path !== '/choose-pin' && !isLoginAction) {
+    const requested = path === '/login'
+      ? request.nextUrl.searchParams.get('next')
+      : isWorkspacePath && roleForPath[section] === profile.role
+        ? `${path}${request.nextUrl.search}`
+        : null;
+    const destination = safeRoleRedirect(profile.role, requested) || roleHome[profile.role] || '/login';
+    const choosePin = new URL('/choose-pin', request.url);
+    choosePin.searchParams.set('next', destination);
+    return redirectWithCookies(request, response, choosePin.toString(), timings);
+  }
   if (!profile.must_change_pin && path === '/choose-pin') return redirectWithCookies(request, response, `/${Object.keys(roleForPath).find((key) => roleForPath[key] === profile.role) || 'login'}`, timings);
+
+  if (!isLoginAction && path === '/login') {
+    const destination = safeRoleRedirect(profile.role, request.nextUrl.searchParams.get('next')) || roleHome[profile.role] || '/login';
+    if (profile.role !== 'owner') {
+      const { data: isClockedIn, error: attendanceError } = attendanceResult;
+      if (attendanceError || !isClockedIn) {
+        const gate = new URL('/attendance-gate', request.url);
+        gate.searchParams.set('next', destination);
+        return redirectWithCookies(request, response, gate.toString(), timings);
+      }
+    }
+    return redirectWithCookies(request, response, destination, timings);
+  }
 
   const expectedRole = roleForPath[section];
   if (expectedRole && profile.role !== expectedRole) {
@@ -151,7 +178,7 @@ export async function middleware(request: NextRequest) {
   // Attendance is the workspace gate. Owner and the explicit gate route are
   // exempt; paired device routes do not match this middleware. POSTed Server
   // Actions are rejected before they can reach service-role repositories.
-  if (profile.role !== 'owner' && !isLoginAction) {
+  if (profile.role !== 'owner' && !isAuthMaintenanceAction && path !== '/choose-pin') {
     const { data: isClockedIn, error: attendanceError } = attendanceResult;
     const isGatePage = path === '/attendance-gate';
 

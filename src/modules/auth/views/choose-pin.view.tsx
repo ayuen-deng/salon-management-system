@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { changeTemporaryPinAction, logoutAction } from '../controllers/auth.actions';
 
-export function ChoosePinView({ fullName }: { fullName: string }) {
+export function ChoosePinView({ fullName, next }: { fullName: string; next?: string }) {
   const router = useRouter();
   const [pin, setPin] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -15,7 +15,7 @@ export function ChoosePinView({ fullName }: { fullName: string }) {
     event.preventDefault();
     setError('');
     setSaving(true);
-    const result = await changeTemporaryPinAction(pin, confirmation);
+    const result = await changeTemporaryPinAction(pin, confirmation, next);
     if (!result.success) {
       setError(result.error.message);
       setSaving(false);
