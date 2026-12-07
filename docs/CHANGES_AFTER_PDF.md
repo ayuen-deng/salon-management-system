@@ -458,3 +458,13 @@
 - Removed prefilled customer phone information and stale staff identity/phone examples from source UI views; the reception phone field starts empty, and the legacy HR sample view no longer embeds staff records.
 - Replaced static role identities and mobile-number samples in page fallbacks, printable forms, bootstrap/demo fixtures, and traceability documentation with role labels or synthetic identifiers. The edited seed fixture was not applied to any hosted database and does not change existing records.
 - User confirmed the dedicated staging database was resumed and shows Healthy in the Supabase dashboard. This does not establish app connectivity or migration status. No staging or production writes were performed.
+
+## Queue migration privilege hardening (2026-12-07)
+
+- The read-only staging schema diff exposed PostgreSQL's default `PUBLIC` execute grant on the kiosk-order `SECURITY DEFINER` trigger helper. A new forward-only migration revokes direct execute from `PUBLIC`, `anon`, and `authenticated`; PostgreSQL continues invoking it through its trigger.
+- Added pgTAP coverage that verifies API roles cannot directly execute the trigger helper. The migration was applied to local Docker and the dedicated `mzuri-staging` project. It was not applied to salon production.
+
+## Build-only type annotation (2026-12-07)
+
+- `src/shared/lib/supabase-server.ts`: imported the `SetAllCookies` type exported by `@supabase/ssr` and annotated the existing `setAll` parameter as `Parameters<SetAllCookies>[0]`. This resolves Vercel's implicit-`any` build error without changing cookie behavior.
+- No migration, environment variable, workflow, or runtime behavior changed.

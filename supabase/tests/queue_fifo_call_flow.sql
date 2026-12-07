@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select extensions.plan(13);
+select extensions.plan(14);
 
 select extensions.ok(
   exists (select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'service_line_status' and e.enumlabel = 'called'),
@@ -63,6 +63,12 @@ select extensions.ok(
 select extensions.ok(
   exists (select 1 from pg_trigger where tgrelid='public.visit'::regclass and tgname='trg_one_open_kiosk_order_per_phone' and not tgisinternal),
   'the database enforces one active kiosk order per normalized phone'
+);
+
+select extensions.ok(
+  not has_function_privilege('anon','public.enforce_one_open_kiosk_order_per_phone()','execute')
+  and not has_function_privilege('authenticated','public.enforce_one_open_kiosk_order_per_phone()','execute'),
+  'API roles cannot directly execute the kiosk-order trigger helper'
 );
 
 select extensions.ok(
