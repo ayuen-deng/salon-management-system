@@ -332,3 +332,10 @@ This document maps all implemented files, migrations, database policies, stored 
 - The user's Vercel build-log screenshots confirm the `cookiesToSet` implicit-`any` error at `src/shared/lib/supabase-server.ts:16`, which this local annotation addresses.
 - The type-fix commit needs fresh GitHub/Vercel checks after it is pushed. Do not merge until the new PR checks and Vercel deployment are green. Hosted pgTAP remains blocked because the CLI login role cannot access schema `extensions`; no privilege change was made.
 - No production database changes, commits, pushes, or merges were made.
+
+## Kiosk payment prefix fix (2026-12-09)
+
+- Root cause confirmed from the deployed Check-in flow and migration source: when an active kiosk order is paid, the server calls `confirm_reception_kiosk_order`; that RPC requested ticket prefix `A`. Migration `20261204000001_queue_fifo_call_step.sql` changed the allocator to reject `A` and accept `M`, `W`, `K`, or `P`, with `K` reserved for kiosk tickets. This explains why normal visits could work while kiosk payment confirmation failed.
+- Added forward-only migration `20261209000001_kiosk_ticket_prefix.sql` to use `K` for kiosk-confirmed tickets and retain service-role-only RPC access. Added an assertion to `supabase/tests/kiosk_reception_handoff.sql`.
+- On 2026-12-10, the user ran a remote dry run from the repository; the target was `mzuri-staging` (`afruqwkujvweojbuqjeq`) and only `20261209000001_kiosk_ticket_prefix.sql` was listed. The user then applied the migration and `npx supabase migration list --remote=afruqwkujvweojbuqjeq` showed local and remote versions matching through `20261209000001`.
+- No production project was targeted. No payment, customer, account, or other business data was created or changed. The database regression test and full checks were not run, and the live payment/receipt flow was not exercised. No commit, push, or application deployment was made.

@@ -468,3 +468,9 @@
 
 - `src/shared/lib/supabase-server.ts`: imported the `SetAllCookies` type exported by `@supabase/ssr` and annotated the existing `setAll` parameter as `Parameters<SetAllCookies>[0]`. This resolves Vercel's implicit-`any` build error without changing cookie behavior.
 - No migration, environment variable, workflow, or runtime behavior changed.
+
+## Kiosk payment ticket prefix compatibility (2026-12-09)
+
+- The reception Check-in “Confirm payment” action for a claimed kiosk order calls `confirm_reception_kiosk_order`. Its database routine still requested legacy prefix `A`, while the queue allocator introduced on 2026-12-04 accepts only `M`, `W`, `K`, and `P`. That mismatch caused the database error “Ticket prefix is not configured” before payment confirmation could complete.
+- Added forward-only migration `20261209000001_kiosk_ticket_prefix.sql` to change kiosk-issued ticket allocation from retired `A` to reserved `K`, preserving the RPC transaction and service-role-only execution. Normal reception visits continue receiving `M`/`W` tickets; paper entries retain `P`.
+- Added a pgTAP regression assertion that inspects the installed kiosk RPC and confirms it uses `K` and no longer requests `A`. On 2026-12-10, the user applied migration `20261209000001` to `mzuri-staging` (`afruqwkujvweojbuqjeq`); a subsequent remote migration list showed local and remote versions matching through this migration. No production project or payment/customer record was changed. The real payment flow was not exercised to avoid creating financial/audit data.

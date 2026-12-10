@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select extensions.plan(10);
+select extensions.plan(11);
 
 select extensions.ok(
   exists (select 1 from information_schema.columns where table_schema='public' and table_name='visit' and column_name='claimed_by')
@@ -21,6 +21,16 @@ select extensions.ok(
 select extensions.ok(
   to_regprocedure('public.confirm_reception_kiosk_order(uuid,uuid,text,text,jsonb,bigint,text,text,text,text,boolean)') is not null,
   'single-transaction kiosk payment RPC exists'
+);
+
+select extensions.ok(
+  position('next_ticket_code(day.id,''K'')' in pg_get_functiondef(
+    to_regprocedure('public.confirm_reception_kiosk_order(uuid,uuid,text,text,jsonb,bigint,text,text,text,text,boolean)')
+  )) > 0
+  and position('next_ticket_code(day.id,''A'')' in pg_get_functiondef(
+    to_regprocedure('public.confirm_reception_kiosk_order(uuid,uuid,text,text,jsonb,bigint,text,text,text,text,boolean)')
+  )) = 0,
+  'kiosk payment uses the reserved K prefix accepted by the current ticket allocator'
 );
 
 select extensions.ok(

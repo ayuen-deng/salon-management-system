@@ -119,7 +119,7 @@ This amendment supersedes earlier A/P queue-ticket wording for newly issued queu
 | --- | --- | --- |
 | Unpaid kiosk order is visible to receptionist/manager only | `list_reception_kiosk_orders`, `ReceptionWorkspaceView`, Manager/Reception Visits | Production RPC grants and role boundary verified with read-only SQL; authenticated browser test pending. |
 | One receptionist owns an order at a time; two-minute inactivity release | `claim_reception_kiosk_order`, `touch_reception_kiosk_claim`, release action and Check-in builder | Production RPC installed; database and two-session Playwright tests pending isolated data. |
-| Payment, A ticket, queue status, immutable receipt in one transaction | `confirm_reception_kiosk_order` and dedicated receipt print route | Production migration installed; live payment/receipt flow not exercised to avoid writing permanent test financial/audit data. |
+| Payment, K ticket, queue status, immutable receipt in one transaction | `confirm_reception_kiosk_order` and dedicated receipt print route | `20261209000001_kiosk_ticket_prefix.sql` aligns kiosk ticket issuance with the current allocator; staging migration history confirms it was applied, and the pgTAP regression assertion checks the installed RPC uses reserved prefix K. Live payment/receipt flow remains unexercised to avoid writing permanent financial/audit data. |
 | Day close expires unpaid drafts | `confirm_close_day`, reception Close Prep list | Production RPC replaced; local pgTAP blocked by unavailable Docker/Postgres and pgTAP is not installed on production. |
 
 ## Kiosk Reliability and Day Status (2026-11-07)
